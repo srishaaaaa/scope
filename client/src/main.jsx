@@ -21,6 +21,7 @@ import './scope13-sitecolor.css';
 import './scope13-beige.css';
 import './scope13-fit.css';
 import './barcode.css';
+import './scope13-header.css';
 import './scope13-fixes.css';
 import './scope13-redesign.css';
 import './admin-brand.css';
