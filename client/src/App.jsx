@@ -40,7 +40,7 @@ const A = {
   pos: lazyEl(() => import('./pages/AdminPos')), invoice: lazyEl(() => import('./pages/InvoicePage')), coupon: lazyEl(() => import('./pages/CouponCard')),
   orders: lazyEl(store, 'AdminOrders'), reviews: lazyEl(store, 'AdminReviews'), users: lazyEl(store, 'AdminUsers'),
   designs: lazyEl(() => import('./pages/StitchDesigns')), delivery: lazyEl(() => import('./pages/AdminDelivery')), categories: lazyEl(more, 'AdminCategories'), reels: lazyEl(more, 'AdminReels'),
-  storefront: lazyEl(media, 'AdminStorefront'), trending: lazyEl(media, 'AdminTrending'), enquiries: lazyEl(media, 'AdminEnquiries'), sample: lazyEl(media, 'AdminSample'),
+  trending: lazyEl(media, 'AdminTrending'), enquiries: lazyEl(media, 'AdminEnquiries'), sample: lazyEl(media, 'AdminSample'),
 };
 
 // /admin opens the first page of the sidebar that this staff member is allowed to see (set by the owner in POS Settings → Staff access).
@@ -106,7 +106,7 @@ export default function App() {
           <Route path="/admin/delivery" element={A.delivery} />
           <Route path="/admin/stitching/designs" element={A.designs} />
           <Route path="/admin/products" element={<Navigate to="/admin/billing/inventory" replace />} />
-          <Route path="/admin/storefront" element={A.storefront} />
+          <Route path="/admin/storefront" element={<Navigate to="/admin/orders" replace />} />
           <Route path="/admin/trending" element={A.trending} />
           <Route path="/admin/site-text" element={<Navigate to="/admin/orders" replace />} />
           <Route path="/admin/enquiries" element={A.enquiries} />

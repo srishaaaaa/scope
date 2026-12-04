@@ -23,7 +23,7 @@ export default function PageAccessCard() {
       <h2><Icon n="users" />Staff permissions</h2>
       <p className="sub">Tick the pages every Staff member can open from the admin sidebar. Admins always see everything.</p>
       <div className="sa-boxes">
-        {d.all.filter(([path]) => d.can.cashier.includes(path)).map(([path, label]) => (
+        {d.all.filter(([path]) => d.can.cashier.includes(path) && path !== '/admin/storefront').map(([path, label]) => (
           <label className={`sa-box ${cfg.cashier.includes(path) ? 'on' : ''}`} key={path}>
             <input type="checkbox" checked={cfg.cashier.includes(path)} onChange={() => toggle('cashier', path)} aria-label={`Staff can open ${label}`} /><span>{label}</span>
           </label>))}
