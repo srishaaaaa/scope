@@ -3,8 +3,6 @@
 /* NEW label on the new-arrival shelves: dark chip, light text */
 .s13-pslide .s13-chip, .s13-shelf.dark .s13-pslide .s13-chip { background: #14110d !important; color: #fbf6ea !important; padding: 7px 11px; border-radius: 999px; box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .6) }
 
-/* hero: no rings behind the models */
-.s13-h-art .ring, .s13-h-art .ring.r2 { display: none !important }
 
 /* size picker that opens on a product card */
 .pcard-actions[hidden] { display: none !important }
