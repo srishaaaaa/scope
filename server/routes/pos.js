@@ -61,7 +61,7 @@ const settingsBody = z.object({
   showGstWholesale: z.boolean().default(false),
   deliveryPresets: z.array(z.object({ name: text(60).min(1), fee: paise })).max(20).default([]),
   state: text(60).default('Tamil Nadu (33)'),
-  terms: text(600).default('Custom-stitched and altered garments are made to order and are non-returnable.'),
+  terms: text(600).default('Altered garments are non-returnable. Please keep this bill for any exchange.'),
   hsn: text(12).regex(/^(\d{4,8})?$/, 'HSN code is 4 to 8 digits').default(''), // printed on each invoice line
   // Shop details printed on POS bills. Blank means "use the website's store details".
   shopName: text(80).default(''), shopAddress: text(400).default(''), shopPhone: text(30).default(''), shopEmail: text(120).default(''),

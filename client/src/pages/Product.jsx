@@ -167,7 +167,7 @@ export default function Product() {
             <ul>
               {deliveryLines.map((t, i) => <li key={i}>{t}</li>)}
               <li>{p.gst_rate > 0 ? `Price includes ${p.gst_rate}% GST, itemised at checkout and on your bill` : 'This piece carries no GST'}</li>
-              <li>Made-to-measure and altered garments are non-returnable</li>
+              <li>Altered garments are non-returnable</li>
               <li>Questions about fit or fabric? Message us on WhatsApp before you order</li>
             </ul>
           </div>

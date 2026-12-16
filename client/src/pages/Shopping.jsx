@@ -133,10 +133,12 @@ export function Auth({ mode }) {
   }
   return (
     <div className="auth auth2">
-      <aside className="auth-side" aria-hidden={false}>
-        <div className="auth-mark"><p className="auth-brand">SCOPE 13</p><p className="auth-sub"><i />A CLOTHING ERA<i /></p></div>
-        <p className="auth-tag">{reg ? 'Join SCOPE 13' : 'Welcome back'}</p>
-        <ul><li>Track your orders and bills</li><li>Save addresses for one-tap checkout</li><li>Keep a wishlist of pieces you love</li></ul>
+      <aside className="auth-side">
+        <div className="au-art" aria-hidden="true">
+          <img className="au-mark" src="/images/scope13-wordmark.webp" alt="" />
+          <img className="au-model" src="/images/scope13-hero-2.webp" alt="" />
+        </div>
+        <p className="au-line">{reg ? 'Join SCOPE 13' : 'A clothing era'}</p>
       </aside>
       <form onSubmit={submit} noValidate>
         <p className="eyebrow">{reg ? 'JOIN' : 'WELCOME BACK'}</p>

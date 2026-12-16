@@ -497,7 +497,7 @@ export const listProducts = async (db, q = '', onlyId = null) => {
 
 // ---- shop details printed on invoices (also used by the public invoice page) ----
 const INVOICE_DEFAULTS = { gstin: '', showGstRetail: false, showGstWholesale: false, deliveryPresets: [], state: 'Tamil Nadu (33)',
-  terms: 'Custom-stitched and altered garments are made to order and are non-returnable.', hsn: '',
+  terms: 'Altered garments are non-returnable. Please keep this bill for any exchange.', hsn: '',
   shopName: '', shopAddress: '', shopPhone: '', shopEmail: '', ownerName: '', ownerPhone: '', whatsapp: '', city: '', hours: '', shopNameTamil: '', instagram: '', accent: '' };
 export const invoiceDefaults = INVOICE_DEFAULTS;
 export async function shopInfo(db) {
