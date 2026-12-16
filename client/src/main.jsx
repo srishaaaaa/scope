@@ -16,14 +16,9 @@ import './scope13-v2.css';
 import './scope13-color.css';
 import './scope13-v3.css';
 import './scope13-v4.css';
-import './scope13-homecolor.css';
-import './scope13-sitecolor.css';
-import './scope13-beige.css';
 import './scope13-fit.css';
 import './barcode.css';
-import './scope13-header.css';
 import './scope13-fixes.css';
-import './scope13-redesign.css';
 import './admin-brand.css';
 
 addEventListener('vite:preloadError', e => { if (reloadOnce()) e.preventDefault() }); // a page chunk missing after a release: reload once
