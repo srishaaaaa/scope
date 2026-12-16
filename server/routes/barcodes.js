@@ -7,8 +7,9 @@ import { lookupBarcode, receiveWithBarcode, registry } from '../lib/barcodes.js'
 const sizeBody = z.object({
   id: z.string().trim().regex(/^[a-z0-9_-]{3,60}$/i).optional(), name: z.string().trim().min(1).max(80),
   labelsPerRow: z.number().int().min(1).max(6), widthMm: z.number().min(10).max(210), heightMm: z.number().min(8).max(297), horizontalGapMm: z.number().min(0).max(30).default(0),
+  verticalGapMm: z.number().min(0).max(30).default(0),
 });
-const toSize = r => ({ id: r.id, name: r.name, labelsPerRow: r.labels_per_row, widthMm: +r.width_mm, heightMm: +r.height_mm, horizontalGapMm: +r.horizontal_gap_mm, isCustom: true });
+const toSize = r => ({ id: r.id, name: r.name, labelsPerRow: r.labels_per_row, widthMm: +r.width_mm, heightMm: +r.height_mm, horizontalGapMm: +r.horizontal_gap_mm, verticalGapMm: +r.vertical_gap_mm, isCustom: true });
 
 // Barcodes: scan lookups (billing and stock staff), and barcode + stock-receive, registry and label sizes (owner, admin, stock staff).
 export default function barcodes({ db, auth }) {
@@ -37,9 +38,9 @@ export default function barcodes({ db, auth }) {
   r.post('/barcodes/sizes', stockers, wrap(async (req, res) => {
     const d = sizeBody.parse(req.body);
     const id = d.id || `custom_${Date.now().toString(36)}`;
-    const row = await one(db, `INSERT INTO barcode_custom_sizes (id, name, labels_per_row, width_mm, height_mm, horizontal_gap_mm) VALUES ($1,$2,$3,$4,$5,$6)
-      ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, labels_per_row = EXCLUDED.labels_per_row, width_mm = EXCLUDED.width_mm, height_mm = EXCLUDED.height_mm, horizontal_gap_mm = EXCLUDED.horizontal_gap_mm RETURNING *`,
-      [id, d.name, d.labelsPerRow, d.widthMm, d.heightMm, d.horizontalGapMm]);
+    const row = await one(db, `INSERT INTO barcode_custom_sizes (id, name, labels_per_row, width_mm, height_mm, horizontal_gap_mm, vertical_gap_mm) VALUES ($1,$2,$3,$4,$5,$6,$7)
+      ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, labels_per_row = EXCLUDED.labels_per_row, width_mm = EXCLUDED.width_mm, height_mm = EXCLUDED.height_mm, horizontal_gap_mm = EXCLUDED.horizontal_gap_mm, vertical_gap_mm = EXCLUDED.vertical_gap_mm RETURNING *`,
+      [id, d.name, d.labelsPerRow, d.widthMm, d.heightMm, d.horizontalGapMm, d.verticalGapMm]);
     res.status(201).json(toSize(row));
   }));
   r.delete('/barcodes/sizes/:id', stockers, wrap(async (req, res) => { await db.query('DELETE FROM barcode_custom_sizes WHERE id = $1', [String(req.params.id).slice(0, 60)]); res.json({ ok: true }) }));

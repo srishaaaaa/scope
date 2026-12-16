@@ -6,7 +6,7 @@ import { api } from '../lib/api';
 import { inr } from '../lib/format';
 import { waLink } from '../lib/contact';
 import { useApp } from '../context/App';
-import { BarcodeScannerInput, AssignBarcodeModal } from '../components/barcode/scanner';
+import { BarcodeScannerInput } from '../components/barcode/scanner';
 import AdminShell, { Icon, TitleActions } from '../components/AdminShell';
 import Modal from '../components/Modal';
 import CatalogPicker from '../components/CatalogPicker';
@@ -132,7 +132,7 @@ function Billing({ channel, shop, onSale, onAdvance }) {
   const [split, setSplit] = useState({ cash: '', upi: '', card: '' }); const [splitOn, setSplitOn] = useState({ cash: true, upi: true, card: false }); const [ref, setRef] = useState(''); const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false); const [err, setErr] = useState();
   const key = useRef(null); const [advOpen, setAdvOpen] = useState(false);
-  const [catOpen, setCatOpen] = useState(false); const [added, setAdded] = useState(null); const [pulse, setPulse] = useState([]); const [unknownCode, setUnknownCode] = useState(null);
+  const [catOpen, setCatOpen] = useState(false); const [added, setAdded] = useState(null); const [pulse, setPulse] = useState([]);
 
   useEffect(() => { if (shop?.gstin && !gstTouched.current) setIsGst(true) }, [shop]);
   useEffect(() => { if (!ws && new URLSearchParams(location.search).get('new') === 'stitching') setLines(ls => ls.length ? ls : [blankCustom(true)]) }, []); // eslint-disable-line -- "+ New stitching order" opens Billing with a service line ready
@@ -310,8 +310,7 @@ function Billing({ channel, shop, onSale, onAdvance }) {
               <button className="bp-hb" onClick={clearOrder}><Icon n="trash" size={15} />CLEAR ORDER</button>
               {!ws && <button className="bp-hb" onClick={() => setCatOpen(true)}><Icon n="box" size={15} />FROM CATALOG</button>}
               <button className="bp-hb tint" onClick={() => setLines(ls => [...ls, blankCustom()])}><Icon n="plus" size={15} />ADD {ws ? 'ITEM' : 'CUSTOM ITEM'}</button></div></div>
-          {!ws && <BarcodeScannerInput onItem={it => { add(it); setPulse([it.variantId]); setTimeout(() => setPulse([]), 1700) }} onUnknown={setUnknownCode} />}
-          {unknownCode && <AssignBarcodeModal code={unknownCode} onClose={() => setUnknownCode(null)} onDone={v => add({ ...v, variantId: v.variantId })} />}
+          {!ws && <BarcodeScannerInput onItem={it => { add(it); setPulse([it.variantId]); setTimeout(() => setPulse([]), 1700) }} />}
           {ws && <datalist id="dpos-ws-list">{wsItems.map(i => <option key={i.id} value={[i.code, i.company, i.colour].filter(Boolean).join(' · ')} />)}</datalist>}
           {lines.length ? <div className={`dpos-lines bp-lines gst ${isGst ? '' : 'gst-off'}`}><div className="dpos-lh"><span>ITEM NAME / DESCRIPTION</span><span>PRICE (₹)</span><span>GST</span><span>QTY</span><span /></div>{lineEls}</div> : <Empty>{ws ? 'No items yet.' : 'No items yet. Press Catalog to pick products, or add a service or custom item.'}</Empty>}
           {catOpen && <CatalogPicker onClose={() => setCatOpen(false)} onPick={addMany} />}

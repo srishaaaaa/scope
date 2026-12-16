@@ -1,7 +1,5 @@
-import CreateBarcodeModal from '../components/barcode/CreateBarcodeModal';
-import { BarcodePrintModal } from '../components/barcode/BarcodeParts';
-import RegistryModal from '../components/barcode/RegistryModal';
-import { useHardwareScanner, lookup, beep } from '../components/barcode/scanner';
+import CreateBarcodeModal, { vName } from '../components/barcode/CreateBarcodeModal';
+import { Ic } from '../components/barcode/BarcodeParts';
 import { createPortal } from 'react-dom';
 import { beep as alertBeep, readAlerts } from '../components/PosSettingsParts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -204,6 +202,27 @@ function AddModal({ categories, onClose, onDone }) {
   );
 }
 
+// Barcode status on an inventory card: one size prints straight away, several open a list with a button each.
+function CardBarcodes({ p, bc, open, onToggle, onMake }) {
+  const many = p.variants.length > 1, one = p.variants[0];
+  const missing = p.variants.filter(v => !bc[v.id]).length;
+  if (!one) return null;
+  return (
+    <div className="bcx-card-codes">
+      <div className="bcx-cline">
+        {!many && bc[one.id] ? <code>{bc[one.id]}</code> : <>
+          {many && <code>{p.variants.length} sizes / colours</code>}
+          {missing > 0 && <span className="bcx-none"><Ic n="scan" size={12} />{missing === p.variants.length ? 'Barcode not generated' : `${missing} without barcode`}</span>}</>}
+        <button type="button" className="bcx-mini" aria-expanded={many ? open : undefined} title={many ? 'Each size / colour has its own barcode: open the list' : `Print barcode labels for the ${one.stock} in stock`}
+          onClick={() => many ? onToggle() : onMake(one)}><Ic n={many ? 'chevron' : 'scan'} size={13} />{many ? (open ? 'Hide' : 'Show') : bc[one.id] ? 'Print' : 'Create'}</button>
+      </div>
+      {many && open && <ul>{p.variants.map(v => (
+        <li key={v.id}><span><b>{vName(v)}</b>{bc[v.id] ? <code>{bc[v.id]}</code> : <span className="bcx-none">Not generated</span>}</span>
+          <button type="button" className="bcx-mini" title={bc[v.id] ? `Print labels for the ${v.stock} in stock` : 'Create a barcode and print labels'} onClick={() => onMake(v)}><Ic n="scan" size={13} />{bc[v.id] ? 'Print' : 'Create'}</button></li>))}</ul>}
+    </div>
+  );
+}
+
 function ProductsStock({ manager, stocker, slot }) {
   const { toast } = useApp();
   const [q, setQ] = useState(''); const [stock, setStock] = useState('all'); const [list, setList] = useState(null); const [cats, setCats] = useState([]);
@@ -213,9 +232,9 @@ function ProductsStock({ manager, stocker, slot }) {
   useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t) }, [load]);
   useEffect(() => { api('/admin/pos/categories').then(setCats).catch(() => {}) }, []);
   const [bc, setBc] = useState({}); // variantId -> barcode value
+  const [codes, setCodes] = useState(null); // card whose sizes are open
   const loadBc = useCallback(() => api('/admin/barcodes?limit=500').then(r => setBc(Object.fromEntries(r.filter(x => x.isActive).map(x => [x.variantId, x.barcodeValue])))).catch(() => {}), []);
   useEffect(() => { if (stocker) loadBc() }, [loadBc, stocker]);
-  useHardwareScanner(async code => { try { const r = await lookup(code); if (!r.found) { beep(false); return setErr(`Barcode ${code} is not assigned to any item yet.`) } beep(true); const p = (list || []).find(x => x.id === r.item.productId); if (p) { setErr(); setView('list'); setOpen(p.id) } } catch (e) { setErr(e.message) } }, true);
 
   const lowOf = p => p.lowAlert ?? readAlerts().level;
   const shown = useMemo(() => (list || []).filter(p => (stock === 'all' || (stock === 'out' ? p.stock < 1 : stock === 'low' ? p.stock >= 1 && p.stock <= lowOf(p) : stock === 'best' ? p.bestSeller : p.stock > lowOf(p))) && (catF === 'all' || p.categorySlug === catF))
@@ -245,7 +264,7 @@ function ProductsStock({ manager, stocker, slot }) {
           <div className="inv-top">
             <p className="inv-count">{list ? `${list.length} products` : '…'}{warn && <span className="inv-warn" title="Restock soon">⚠ {warn}</span>}</p>
           </div>);
-        return <>{slot ? createPortal(top, slot) : top}<TitleActions>{stocker && <button className="dpos-btn ghost" onClick={() => setModal({ t: 'registry' })}>▥ Barcodes</button>}{stocker && <button className="dpos-btn ghost" onClick={() => setModal({ t: 'barcode' })}>▥ Add Barcode</button>}<button className="dpos-btn ghost inv-alerts" onClick={() => setAlerts(true)}>⚠ Alerts{needs.length > 0 && <b className="dpos-count">{needs.length}</b>}</button>              {manager && <button className="dpos-btn" onClick={() => setModal({ t: 'add' })}><Icon n="plus" size={15} />Add product</button>}</TitleActions></>;
+        return <>{slot ? createPortal(top, slot) : top}<TitleActions>{stocker && <button className="dpos-btn ghost" onClick={() => setModal({ t: 'barcode' })}><Ic n="scan" size={15} /> Barcode</button>}<button className="dpos-btn ghost inv-alerts" onClick={() => setAlerts(true)}>⚠ Alerts{needs.length > 0 && <b className="dpos-count">{needs.length}</b>}</button>              {manager && <button className="dpos-btn" onClick={() => setModal({ t: 'add' })}><Icon n="plus" size={15} />Add product</button>}</TitleActions></>;
       })()}
       <div className="dpos-bar-tools inv-filters">
         <div className="inv-chips" role="radiogroup" aria-label="Stock">{[['all', 'All'], ['best', `Best Sellers (${(list || []).filter(p => p.bestSeller).length})`], ['low', 'Low Stock'], ['out', 'Out of Stock']].map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={stock === k} className={`${stock === k ? 'on' : ''} ${k === 'best' && stock !== k ? 'hl' : ''}`} onClick={() => setStock(k)}>{l}</button>)}</div>
@@ -260,6 +279,7 @@ function ProductsStock({ manager, stocker, slot }) {
               <em className={`inv-badge ${st}`}>{st === 'out' ? 'OUT OF STOCK' : st === 'low' ? 'LOW STOCK' : 'IN STOCK'}</em>
               <span className="inv-ph-act">{manager && <button type="button" aria-label={`Edit ${p.name}`} onClick={() => setModal({ t: 'edit', p })}><Icon n="edit" size={14} /></button>}{manager && <button type="button" aria-label={`Delete ${p.name}`} onClick={() => del(p)}><Icon n="trash" size={14} /></button>}</span></div>
             <div className="inv-info"><div className="inv-nm"><b>{p.name}</b></div><small>{p.category || 'Uncategorised'}{p.bestSeller ? ' · Best seller' : ''}</small>
+              {stocker && <CardBarcodes p={p} bc={bc} open={codes === p.id} onToggle={() => setCodes(codes === p.id ? null : p.id)} onMake={v => setModal({ t: 'barcode', pre: { productId: p.id, variantId: v.id } })} />}
               <div className="inv-cs"><span><em>Cost</em><b>{manager && p.costPrice ? inr(p.costPrice) : '—'}</b></span><span><em>Selling</em><b>{inr(p.price)}</b></span><span><em>Weight</em><b>{p.weightGrams ? `${p.weightGrams} g` : '—'}</b></span></div>
               <div className="inv-foot"><button type="button" className="inv-units" disabled={!stocker} onClick={() => setModal({ t: 'stock', p })} title="Adjust stock"><b>{p.stock}</b> units</button>
                 <small className={`inv-note ${st}`}>{st === 'out' ? 'Sold out' : st === 'low' ? `Low · reorder at ${lowOf(p)}` : 'In stock'}</small></div></div>
@@ -296,7 +316,7 @@ function ProductsStock({ manager, stocker, slot }) {
                       {manager && colourGroups(p).length > 1 && <button type="button" aria-label={`Remove colour ${c.name}`} style={{ color: '#b3261e', fontWeight: 800 }} onClick={() => removeColour(p, c.name)}>✕</button>}</span>))}</div>
                 </div>
                 <div className="dpos-tw"><table><thead><tr><th>Size</th><th>Colour</th><th>SKU</th><th>Barcode</th><th className="r">Stock</th><th /></tr></thead>
-                  <tbody>{p.variants.map(v => <tr key={v.id}><td>{v.size}</td><td>{v.color}</td><td className="muted small">{v.sku}</td><td className="small">{bc[v.id] ? <><code>{bc[v.id]}</code> {stocker && <button type="button" className="link-u small" onClick={() => setModal({ t: 'print', p, v })}>Print</button>}</> : stocker ? <button type="button" className="link-u small" onClick={() => setModal({ t: 'barcode', pre: { productId: p.id, variantId: v.id } })}>+ Add</button> : '—'}</td><td className="r"><b>{v.stock}</b> {tag(v.stock)}</td><td className="r">{stocker && <button className="dpos-btn ghost sm" onClick={() => setModal({ t: 'stock', p, vid: v.id })}>Stock</button>}</td></tr>)}</tbody></table></div>
+                  <tbody>{p.variants.map(v => <tr key={v.id}><td>{v.size}</td><td>{v.color}</td><td className="muted small">{v.sku}</td><td className="small">{bc[v.id] ? <code>{bc[v.id]}</code> : <span className="bcx-none">Barcode not generated</span>} {stocker && <button type="button" className="link-u small" onClick={() => setModal({ t: 'barcode', pre: { productId: p.id, variantId: v.id } })}>{bc[v.id] ? 'Print' : 'Create'}</button>}</td><td className="r"><b>{v.stock}</b> {tag(v.stock)}</td><td className="r">{stocker && <button className="dpos-btn ghost sm" onClick={() => setModal({ t: 'stock', p, vid: v.id })}>Stock</button>}</td></tr>)}</tbody></table></div>
                 {manager && <form onSubmit={e => addVariant(p, e)} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr)) auto', gap: 8 }}>
                   <input required aria-label="New size" placeholder="New size" value={nv.size} onChange={e => setNv({ ...nv, size: e.target.value })} /><input aria-label="Colour" placeholder="Colour" value={nv.color} onChange={e => setNv({ ...nv, color: e.target.value })} />
                   <input aria-label="SKU" placeholder="SKU (auto)" value={nv.sku} onChange={e => setNv({ ...nv, sku: e.target.value })} /><input aria-label="Opening stock" inputMode="numeric" placeholder="Stock" value={nv.stock} onChange={e => setNv({ ...nv, stock: e.target.value.replace(/\D/g, '') })} />
@@ -306,8 +326,6 @@ function ProductsStock({ manager, stocker, slot }) {
       </section>}
       {alerts && <AlertsModal list={list || []} canStock={stocker} onClose={() => setAlerts(false)} onDone={load} onEdit={manager ? p => { setAlerts(false); setModal({ t: 'edit', p }) } : null} />}
       {modal?.t === 'barcode' && <CreateBarcodeModal products={list || []} preselect={modal.pre} onClose={() => setModal(null)} onDone={() => { load(); loadBc() }} />}
-      {modal?.t === 'registry' && <RegistryModal onClose={() => setModal(null)} onChanged={() => { load(); loadBc() }} />}
-      {modal?.t === 'print' && <BarcodePrintModal item={{ productName: modal.p.name, variantName: [modal.v.size, modal.v.color !== 'Default' ? modal.v.color : null].filter(Boolean).join(' / '), barcodeValue: bc[modal.v.id], price: modal.v.priceOverride ?? modal.p.price, defaultQuantity: Math.max(1, modal.v.stock || 1) }} onClose={() => setModal(null)} />}
       {modal?.t === 'stock' && <StockModal product={list.find(x => x.id === modal.p.id) || modal.p} variantId={modal.vid} onClose={() => setModal(null)} onDone={stockDone} />}
       {modal?.t === 'edit' && <ProductEditor product={modal.p} categories={cats} onClose={() => setModal(null)} onDone={load} onPhotos={load} />}
       {modal?.t === 'colour' && <ColourModal product={modal.p} onClose={() => setModal(null)} onDone={() => { toast('Colour added.'); load() }} />}

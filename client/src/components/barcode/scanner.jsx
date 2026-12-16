@@ -2,10 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { BrowserMultiFormatReader } from '@zxing/browser';
-import Modal from '../Modal';
+import { Ic, useEscape } from './BarcodeParts';
 import { api } from '../../lib/api';
-import { useApp } from '../../context/App';
-import { inr } from '../../lib/format';
 import { normalizeBarcode, BRAND } from '../../lib/barcode';
 
 export const SCAN_EVENT = 'scope13:scan';
@@ -63,91 +61,85 @@ function CameraScanner({ onCode, onClose }) {
     const s = stream.current || video.current?.srcObject; try { s?.getTracks().forEach(t => { t.stop(); t.enabled = false }) } catch { /* ignore */ }
     stream.current = null; if (video.current) video.current.srcObject = null;
   }, []);
+  const close = useCallback(() => { stop(); onClose() }, [stop, onClose]);
+  useEscape(close);
   useEffect(() => {
     let alive = true; const reader = new BrowserMultiFormatReader();
     BrowserMultiFormatReader.listVideoInputDevices().then(d => { if (!alive) return; setDevices(d); if (!deviceId) { const back = d.find(x => /back|rear|environment/i.test(x.label)); if (back) setDeviceId(back.deviceId) } }).catch(() => {});
     reader.decodeFromVideoDevice(deviceId || undefined, video.current, r => { if (alive && r?.getText()) { stop(); onCode(r.getText()) } })
       .then(c => { if (!alive) c.stop(); else { controls.current = c; stream.current = video.current?.srcObject } })
-      .catch(e => alive && setErr(e?.name === 'NotAllowedError' ? 'Camera permission was denied. Allow camera access in your browser and try again.' : 'Could not start the camera on this device.'));
+      .catch(() => alive && setErr('Camera access denied or unavailable'));
     return () => { alive = false; stop() };
   }, [deviceId]); // eslint-disable-line
   return createPortal(
-    <Modal title="Scan with camera" sub="Hold a barcode inside the frame" onClose={() => { stop(); onClose() }}>
-      <div className="bc-cam"><video ref={video} muted playsInline /><span className="bc-cam-frame" aria-hidden="true" /></div>
-      {err && <p className="dpos-err" role="alert">{err}</p>}
-      {devices.length > 1 && <label className="f">Camera<select value={deviceId} onChange={e => setDeviceId(e.target.value)}>{devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}</select></label>}
-    </Modal>, document.body);
+    <div className="bcx bcx-ov" onMouseDown={e => e.target === e.currentTarget && close()}>
+      <div className="bcx-win small" role="dialog" aria-modal="true" aria-label="Camera Barcode Scanner">
+        <div className="bcx-head"><span className="bcx-badge"><Ic n="camera" size={17} /></span><div className="bcx-ht"><h3>Camera Barcode Scanner</h3></div><button type="button" className="bcx-ib" aria-label="Close" onClick={close}><Ic n="x" /></button></div>
+        <div className="bcx-cam">
+          <div><video ref={video} muted playsInline /><u /><s /></div>
+          {err && <p className="bcx-err" role="alert">{err}</p>}
+          {devices.length > 1 && <select aria-label="Camera" value={deviceId} onChange={e => setDeviceId(e.target.value)}>{devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}</select>}
+          <p>Align the red line with the barcode sticker on the product</p>
+        </div>
+      </div>
+    </div>, document.body);
 }
 
-// Scan bar for the billing screen: hardware scanner, typed/pasted code, or camera. A found item goes to onItem; an unknown code to onUnknown.
-export function BarcodeScannerInput({ onItem, onUnknown }) {
-  const [val, setVal] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(null); const [cam, setCam] = useState(false);
-  const input = useRef(); const timer = useRef();
+// Scan bar for the billing screen: hardware scanner, typed/pasted code, or camera.
+export function BarcodeScannerInput({ onItem }) {
+  const [val, setVal] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [added, setAdded] = useState(''); const [cam, setCam] = useState(false);
+  const timer = useRef();
   const process = useCallback(async raw => {
     const code = normalizeBarcode(raw); if (!code) return;
-    setBusy(true); setMsg(null);
+    setBusy(true); setErr('');
     try {
       const r = await lookup(code);
-      if (!r.found) { beep(false); onUnknown ? onUnknown(code) : setMsg({ t: 'err', x: `Barcode "${code}" is not in the ${BRAND} catalog` }); return }
+      if (!r.found) { beep(false); return setErr(`Barcode "${code}" not recognized in ${BRAND} catalog`) }
       const it = r.item;
-      if (!it.sellable) { beep(false); return setMsg({ t: 'err', x: `${it.name} is not on sale` }) }
-      if (it.stock <= 0) { beep(false); return setMsg({ t: 'err', x: `"${it.name}${it.size ? ` (${it.size})` : ''}" is out of stock` }) }
-      beep(true); setMsg({ t: 'ok', x: `${it.name}${it.size ? ` (${[it.size, it.color !== 'Default' ? it.color : ''].filter(Boolean).join(' / ')})` : ''} · ${inr(it.price)}` }); onItem(it); setVal('');
-      clearTimeout(timer.current); timer.current = setTimeout(() => setMsg(null), 3500);
-    } catch (e) { beep(false); setMsg({ t: 'err', x: e.message || 'Could not look up the barcode' }) } finally { setBusy(false) }
-  }, [onItem, onUnknown]);
+      const name = `${it.name}${it.size ? ` (${[it.size, it.color !== 'Default' ? it.color : ''].filter(Boolean).join(' / ')})` : ''}`;
+      if (!it.sellable) { beep(false); return setErr(`${name} is not on sale`) }
+      if (it.stock <= 0) { beep(false); return setErr(`"${name}" is out of stock`) }
+      beep(true); setAdded(name); onItem(it); setVal('');
+      clearTimeout(timer.current); timer.current = setTimeout(() => setAdded(''), 3500);
+    } catch (e) { beep(false); setErr(e.message || 'Failed to scan barcode') } finally { setBusy(false) }
+  }, [onItem]);
   useHardwareScanner(process);
   // a scan from another admin page that redirected here
   useEffect(() => { const h = e => process(e.detail); addEventListener(SCAN_EVENT, h); return () => removeEventListener(SCAN_EVENT, h) }, [process]);
   useEffect(() => () => clearTimeout(timer.current), []);
   return (
-    <div className="bc-scan">
-      <div className="bc-scan-bar">
-        <svg className="bc-scan-ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8V5.5A1.5 1.5 0 0 1 4.5 4H8M16 4h3.5A1.5 1.5 0 0 1 21 5.5V8M21 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H4.5A1.5 1.5 0 0 1 3 18.5V16" /><path d="M7 12h10" /></svg>
-        <input ref={input} value={val} disabled={busy} placeholder="Scan barcode with machine, camera, or type code…" aria-label="Scan or type a barcode"
-          onChange={e => setVal(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && val.trim()) { e.preventDefault(); process(val) } }} />
-        <button type="button" className="bc-scan-cam" aria-label="Scan with camera" onClick={() => setCam(true)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.3-2h6.4L16.5 7h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" /><circle cx="12" cy="13" r="3.4" /></svg></button>
-      </div>
-      {msg && <p className={`bc-msg ${msg.t}`} role={msg.t === 'err' ? 'alert' : 'status'}>{msg.t === 'ok' ? '✓ ' : '⚠ '}{msg.x}</p>}
+    <div className="bcx bcx-scan">
+      <form onSubmit={e => { e.preventDefault(); if (val.trim()) process(val) }}>
+        <span className="bcx-sico"><Ic n="scanline" size={14} /></span>
+        <input value={val} disabled={busy} placeholder="Scan or type a barcode / product code" aria-label="Scan or type a barcode" onChange={e => setVal(e.target.value)} />
+        {val && <button className="bcx-sadd" disabled={busy}>{busy ? '...' : 'Add'}</button>}
+        <button type="button" className="bcx-scam" title="Scan with camera" aria-label="Scan with camera" onClick={() => setCam(true)}><Ic n="camera" size={13} /><span>Camera</span></button>
+      </form>
+      {added && <p className="bcx-toast ok" role="status"><Ic n="spark" size={13} />Added: <b>{added}</b> (+1 qty)</p>}
+      {err && <p className="bcx-toast bad" role="alert"><Ic n="alert" size={13} />{err}</p>}
       {cam && <CameraScanner onClose={() => setCam(false)} onCode={c => { setCam(false); process(c) }} />}
     </div>
   );
 }
 
-// Attach a scanned (unknown) code to an existing item so it scans from now on.
-export function AssignBarcodeModal({ code, onClose, onDone }) {
-  const { toast } = useApp();
-  const [q, setQ] = useState(''); const [res, setRes] = useState([]); const [busy, setBusy] = useState(''); const [err, setErr] = useState('');
-  useEffect(() => { const t = setTimeout(() => api('/admin/pos/catalog?q=' + encodeURIComponent(q) + '&limit=30').then(setRes).catch(e => setErr(e.message)), 200); return () => clearTimeout(t) }, [q]);
-  const assign = async v => {
-    setBusy(String(v.variantId)); setErr('');
-    try { await api('/admin/barcodes/receive', { method: 'POST', body: { variantId: v.variantId, quantity: 0, customBarcode: code, note: 'Assigned from scan' } }); toast(`${code} now belongs to ${v.name}.`); onDone?.(v); onClose() }
-    catch (e) { setErr(e.message) } finally { setBusy('') }
-  };
-  return createPortal(
-    <Modal title="Barcode not recognised" sub={code} onClose={onClose}>
-      <p className="bc-info">⚠ This code is not in the catalog yet. Pick the item it belongs to and it will scan from now on.</p>
-      <label className="f">Find the item<input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name, size or SKU" /></label>
-      {err && <p className="dpos-err" role="alert">{err}</p>}
-      <ul className="bc-assign">{res.map(v => <li key={v.variantId}><div><b>{v.name}</b><small>{[v.size, v.color !== 'Default' ? v.color : null].filter(Boolean).join(' · ')} · {v.category || 'Uncategorised'} · stock {v.stock}</small></div>
-        <button type="button" className="dpos-btn sm" disabled={!!busy} onClick={() => assign(v)}>{busy === String(v.variantId) ? '…' : 'Assign'}</button></li>)}
-        {!res.length && <li className="muted" style={{ padding: 10 }}>No items found</li>}</ul>
-    </Modal>, document.body);
-}
-
-// A scan on any other admin page: offer to jump to Billing and add it there (the original's "Barcode scanned" prompt).
+// A scan on any admin page other than Billing: offer to jump to Billing and add it there.
 export function GlobalScanListener() {
   const nav = useNavigate(); const loc = useLocation();
   const [pending, setPending] = useState(null);
   const onBilling = loc.pathname === '/admin/billing' || loc.pathname.startsWith('/admin/billing') && !loc.pathname.includes('/inventory') && !loc.pathname.includes('/settings');
-  const onInv = loc.pathname.includes('/inventory');
-  useHardwareScanner(code => { if (!onBilling && !onInv) setPending(code) }, !onBilling);
-  useEffect(() => { if (onBilling && pending) { /* nothing */ } }, [onBilling, pending]);
+  useHardwareScanner(code => setPending(code), !onBilling);
   if (!pending) return null;
   const go = () => { const c = pending; setPending(null); nav('/admin/billing'); setTimeout(() => dispatchEvent(new CustomEvent(SCAN_EVENT, { detail: c })), 900) };
+  const close = () => setPending(null);
   return createPortal(
-    <Modal title="Barcode scanned" sub={pending} onClose={() => setPending(null)}
-      footer={<><button type="button" className="dpos-btn ghost" onClick={() => setPending(null)}>Cancel</button><button type="button" className="dpos-btn" onClick={go}>Go to Billing &amp; add it</button></>}>
-      <p className="bc-info">⚠ You scanned a barcode outside the Billing screen. Open Billing to add this item to the bill?</p>
-    </Modal>, document.body);
+    <div className="bcx bcx-ov" onMouseDown={e => e.target === e.currentTarget && close()}>
+      <div className="bcx-win tiny" role="dialog" aria-modal="true" aria-label="Barcode Scanned">
+        <div className="bcx-head"><span className="bcx-badge"><Ic n="scan" size={20} /></span><div className="bcx-ht"><h3>Barcode Scanned</h3><code>{pending}</code></div><button type="button" className="bcx-ib" aria-label="Close" onClick={close}><Ic n="x" /></button></div>
+        <div className="bcx-redir">
+          <p className="bcx-amber"><Ic n="alert" size={17} /><span>A barcode was scanned with the hardware reader while you are on another section.</span></p>
+          <p>Would you like to switch to the <b>Billing Panel</b> and add this item to the order?</p>
+        </div>
+        <div className="bcx-foot end"><button type="button" className="bcx-btn" onClick={close}>Cancel</button><button type="button" className="bcx-btn solid" onClick={go}><Ic n="cart" size={14} /> Go to Billing</button></div>
+      </div>
+    </div>, document.body);
 }

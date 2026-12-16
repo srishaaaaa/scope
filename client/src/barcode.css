@@ -1,89 +1,245 @@
-/* Barcode screens (generator, settings drawer, print, scanner) — admin side. */
-.bc-info { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #eaf3fb; border: 1px solid #bcd7ee; color: #14354d; font-size: 13px; font-weight: 600 }
-.bc-msg { margin: 10px 0 0; padding: 10px 14px; border-radius: 12px; font-size: 13.5px; font-weight: 600 } .bc-msg.ok { background: #e6f5ec; color: #14532d; border: 1px solid #a8d8b9 } .bc-msg.err { background: #fdecec; color: #7a1f1f; border: 1px solid #f1b9b9 }
-.bc-note { margin: 10px 0 0; padding: 8px 12px; background: #fff7e0; border: 1px solid #ecd18a; border-radius: 10px; font-size: 13px }
-.bc-row { display: flex; justify-content: space-between; align-items: center; gap: 8px } .bc-row h4 { margin: 0; font: 800 11px/1 var(--display); letter-spacing: .14em; text-transform: uppercase } .bc-row em { font-size: 10.5px; color: #8a8f94 }
-.bc-pill { background: #12232C; color: #fff; padding: 5px 10px; border-radius: 999px; font: 700 10.5px/1 var(--display) }
-.bc-tag { margin-left: auto; background: #12232C; color: #fff; font: 800 9px/1 var(--display); letter-spacing: .1em; text-transform: uppercase; padding: 4px 7px; border-radius: 5px }
-.bc-x { color: #b3261e; font-size: 12px; padding: 2px 4px }
+/* Barcode screens (generator, settings, preview, scanner, scan prompt, inventory codes) in SCOPE's charcoal. */
+.bcx { --ink: #242424; --tint: #f2f2f2; --line: rgba(36, 36, 36, .12); --soft: rgba(36, 36, 36, .5); font-family: var(--sans); color: var(--ink); text-align: left }
+.bcx *, .bcx *::before, .bcx *::after { box-sizing: border-box }
+.bcx button { font-family: inherit; cursor: pointer; margin: 0 }
+.bcx button:disabled { cursor: not-allowed }
+.bcx h3, .bcx h4, .bcx p, .bcx figure { margin: 0; text-transform: none }
+.bcx input:not([type=checkbox]), .bcx select { width: 100%; min-width: 0; height: 40px; margin: 0; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: 600 13px/1 var(--sans); color: var(--ink); outline: 0 }
+.bcx input:not([type=checkbox]):focus, .bcx select:focus { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(36, 36, 36, .1) }
+.bcx input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--ink); flex: none; cursor: pointer }
 
-/* sticker preview */
-.bc-sticker { background: #fff; color: #000; border: 1px solid #cfd3d6; border-radius: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.08); display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center; overflow: hidden; box-sizing: border-box }
-.bc-st-head { display: flex; flex-direction: column; align-items: center; width: 100%; line-height: 1.1 } .bc-st-head b { font-weight: 900; letter-spacing: .08em; text-transform: uppercase } .bc-st-head span { font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.bc-st-bars { flex: 1; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 0; overflow: hidden } .bc-st-bars svg { max-width: 98%; max-height: 100%; height: auto }
-.bc-st-foot { width: 100%; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #000; padding-top: 2px; font-size: 7px } .bc-st-foot i { font-style: normal; font-weight: 800; color: #444; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0 } .bc-st-foot b { font-weight: 900; margin-left: 4px }
+.bcx-ov { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(3px); overflow: hidden }
+.bcx-ov.right { z-index: 9100; justify-content: flex-end; padding: 0 }
+.bcx-ov.top { z-index: 9200 }
+.bcx-win { display: flex; flex-direction: column; width: 100%; max-height: 94vh; max-height: 94dvh; background: #fff; border-radius: 18px; border: 1px solid var(--line); box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .45); overflow: hidden }
+.bcx-win.gen { max-width: 1152px }
+.bcx-win.big { max-width: 896px }
+.bcx-win.mid { max-width: 672px }
+.bcx-win.small { max-width: 448px }
+.bcx-win.tiny { max-width: 384px; border-radius: 24px }
 
-/* settings drawer */
-.bc-drawer-ov { position: fixed; inset: 0; z-index: 600; background: rgba(0,0,0,.55); display: flex; justify-content: flex-end }
-.bc-drawer { width: min(400px, 100%); height: 100%; background: #fff; display: flex; flex-direction: column; box-shadow: -20px 0 50px rgba(0,0,0,.3); animation: bc-in .25s var(--ease) }
-@keyframes bc-in { from { transform: translateX(100%) } to { transform: none } }
-.bc-drawer-h { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background: #12232C; color: #fff } .bc-drawer-h b { font-size: 16px } .bc-drawer-h button { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,.12); color: #fff }
-.bc-drawer-b { flex: 1; overflow: auto; padding: 18px 20px; display: grid; gap: 20px; align-content: start }
-.bc-box { margin-top: 8px; display: grid; gap: 11px; padding: 14px; background: #FBFAF6; border: 1px solid #e7e2d2; border-radius: 14px }
-.bc-box label { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; cursor: pointer } .bc-box input { accent-color: #12232C; width: 16px; height: 16px; flex: none }
-.bc-link { text-align: left; color: #1d5fc4; font-weight: 800; font-size: 13px; padding-top: 10px; border-top: 1px solid #e7e2d2 }
-.bc-drawer-f { padding: 14px 18px; border-top: 1px solid #e7e2d2 } .bc-done { width: 100%; padding: 13px; border-radius: 14px; background: #12232C; color: #fff; font: 800 12px/1 var(--display); letter-spacing: .16em }
+.bcx-head { display: flex; align-items: center; gap: 10px; flex: none; padding: 14px 22px; border-bottom: 1px solid var(--line); background: linear-gradient(135deg, var(--tint), #fff 55%, #e8e8e8) }
+.bcx-head.plain { background: #fff }
+.bcx-badge { display: flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--ink); color: #fff }
+.bcx-ht { flex: 1; min-width: 0 }
+.bcx-ht small { display: block; font: 800 9px/1.4 var(--sans); letter-spacing: .3em; text-transform: uppercase; color: var(--soft) }
+.bcx-head .bcx-ht h3 { font: 900 18px/1.2 var(--sans); letter-spacing: -.01em; color: var(--ink) }
+.bcx-ht p { font-size: 10.5px; font-weight: 600; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.bcx-ht code { display: block; font-size: 11px; font-weight: 700; color: var(--soft) }
+.bcx-ib { display: flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; padding: 0; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink) }
+.bcx-ib:hover { background: var(--ink); color: #fff }
+.bcx-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(36, 36, 36, .25); background: var(--tint); font: 900 10px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink); white-space: nowrap }
+.bcx-pill s { width: 1px; height: 12px; background: rgba(36, 36, 36, .25); text-decoration: none }
 
-/* custom size */
-.bc-cs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start } .bc-cs-prev { background: #FBFAF6; border: 1px dashed #d7d0b8; border-radius: 14px; padding: 14px; display: grid; gap: 10px; justify-items: center } .bc-cs-prev h4 { margin: 0; align-self: start }
-.bc-cs-lbl { background: #fff; border: 1px solid #12232C; border-radius: 4px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #12232C }
-@media (max-width: 700px) { .bc-cs-grid { grid-template-columns: 1fr } }
+.bcx .bcx-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-height: 40px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: 900 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap }
+.bcx .bcx-btn:hover:not(:disabled) { background: var(--tint) }
+.bcx .bcx-btn.solid { background: var(--ink); border-color: var(--ink); color: #fff }
+.bcx .bcx-btn.solid:hover:not(:disabled) { background: #000 }
+.bcx .bcx-btn.line { border: 2px solid var(--ink) }
+.bcx .bcx-btn.tint { background: var(--tint); border-color: var(--ink); font-size: 10px; padding: 0 14px }
+.bcx .bcx-btn.tint:hover { background: var(--ink); color: #fff }
+.bcx .bcx-btn.warn { background: #fef3c7; border-color: rgba(245, 158, 11, .4); color: #92400e }
+.bcx .bcx-btn.wide { width: 100%; min-height: 46px }
+.bcx .bcx-btn:disabled { opacity: .5 }
+.bcx-foot { display: flex; align-items: center; gap: 10px; flex: none; padding: 12px 22px calc(env(safe-area-inset-bottom) + 12px); border-top: 1px solid var(--line); background: #fff }
+.bcx-foot.end { justify-content: flex-end }
+.bcx-foot.between { justify-content: space-between }
+.bcx-foot.between > div { display: flex; align-items: center; gap: 10px }
+.bcx .s { display: none }
 
-/* print + preview */
-.bc-print { display: grid; gap: 14px } .bc-print-info { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px; background: #FBFAF6; border: 1px solid #e7e2d2; border-radius: 14px } .bc-print-info small { font: 800 10px/1 var(--display); letter-spacing: .14em; color: #8a6d12 } .bc-print-info h3 { margin: 4px 0; font-size: 18px }
-.bc-chip { display: inline-block; padding: 3px 10px; background: #fff3cf; border: 1px solid #ecd18a; border-radius: 8px; font-size: 12px; font-weight: 700 }
-.bc-code { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #dcdfe2; padding: 6px 10px; border-radius: 12px } .bc-code code { font-weight: 800; font-size: 14px }
-.bc-print-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px } @media (max-width: 760px) { .bc-print-grid { grid-template-columns: 1fr } }
-.bc-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; background: #fff; border: 1px solid #dcdfe2; border-radius: 12px; margin: 6px 0 } .bc-seg button { padding: 9px 6px; border-radius: 9px; font-size: 12px; font-weight: 800 } .bc-seg .on { background: #12232C; color: #fff }
-.bc-print-prev { background: #f1f3f4; border-radius: 14px; padding: 16px; display: grid; gap: 10px; justify-items: center } .bc-print-prev small { justify-self: start; font: 800 10px/1 var(--display); letter-spacing: .14em; color: #6b7780 }
-.bc-sheet { display: flex; flex-wrap: wrap; gap: 12px; padding: 14px; background: #eef0f2; border-radius: 14px; max-height: 60vh; overflow: auto }
-.bc-card { background: #fff; border: 1px dashed #aab; border-radius: 4px; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center; overflow: hidden } .bc-card b { font-size: 11px; letter-spacing: .08em; text-transform: uppercase } .bc-card span { font-size: 10px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .bc-card small { font-family: monospace; font-size: 9px }
-.bc-card-f { width: 100%; display: flex; justify-content: space-between; border-top: 1px solid #000; padding-top: 2px; font-size: 9px } .bc-card-f i { font-style: normal; font-weight: 700; color: #555 }
+.bcx-status { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex: none; padding: 9px 22px; font-size: 12px; font-weight: 600 }
+.bcx-status span { display: flex; align-items: center; gap: 8px }
+.bcx-status button { border: 0; background: none; color: inherit; padding: 0 4px }
+.bcx-status.ok { background: #ecfdf5; color: #065f46; border-bottom: 1px solid #a7f3d0 }
+.bcx-status.err { background: #fef2f2; color: #991b1b; border-bottom: 1px solid #fecaca }
 
 /* generator */
-.bc-gen-ov { z-index: 500 }
-.bc-gen { max-width: 1180px; width: calc(100% - 24px); max-height: calc(100vh - 24px); display: flex; flex-direction: column; padding: 0; overflow: hidden }
-.bc-gen-h { padding: 16px 22px } .bc-gen-meta { display: flex; align-items: center; gap: 14px; font-size: 12px; color: rgba(255,255,255,.7) } .bc-gen-meta b { color: #fff } .bc-gen-meta button { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.12); color: #fff; font-size: 16px }
-.bc-gen-b { flex: 1; overflow: auto; padding: 20px 22px; display: grid; gap: 14px; align-content: start }
-.bc-panel { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; padding: 18px; background: #FBFAF6; border: 1px solid #e7e2d2; border-radius: 18px } @media (max-width: 900px) { .bc-panel { grid-template-columns: 1fr } }
-.bc-form h4 { margin: 0 0 12px; font: 800 12px/1 var(--display); letter-spacing: .1em } .bc-fg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 14px } .bc-fg .f { margin: 6px 0 } .bc-fg .bc-dd { grid-column: span 2 } .bc-fg .bc-code-row { grid-column: span 1 }
-@media (max-width: 700px) { .bc-fg { grid-template-columns: 1fr } .bc-fg .bc-dd, .bc-fg .bc-code-row { grid-column: auto } }
-.bc-code-row > div { display: flex; gap: 8px } .bc-code-row input { flex: 1; min-width: 0 }
-.bc-dd { position: relative } .bc-dd-list { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; max-height: 280px; overflow: auto; background: #fff; border: 1px solid #dcdfe2; border-radius: 12px; box-shadow: 0 14px 40px rgba(0,0,0,.18); margin-top: 4px } .bc-dd-list button { display: grid; width: 100%; padding: 10px 12px; text-align: left; border-bottom: 1px solid #f0f1f2 } .bc-dd-list button:hover { background: #f3f7f9 } .bc-dd-list small { color: #6b7780 }
-.bc-prev { display: grid; gap: 10px; align-content: start } .bc-prev-box { display: grid; place-items: center; padding: 16px; background: #eef0f2; border-radius: 14px; border: 1px solid #dcdfe2; min-height: 160px }
-.bc-add { padding: 13px; border-radius: 14px; background: #12232C; color: #fff; font: 800 12px/1 var(--display); letter-spacing: .14em; transition: transform .2s } .bc-add:hover { transform: translateY(-2px) }
-.bc-queue { border: 1px solid #e7e2d2; border-radius: 18px; background: #fff; overflow: hidden } .bc-queue-h { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid #eee; font-size: 12px; letter-spacing: .06em } .bc-queue-h label { display: flex; gap: 6px; align-items: center; font-size: 12px }
-.bc-empty { text-align: center; padding: 34px 10px; color: #8a8f94; font-weight: 600 } .bc-n { width: 56px; text-align: right }
-.bc-gen-f { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 14px 22px; border-top: 1px solid #e7e2d2; background: #fff; flex-wrap: wrap } .bc-us { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; margin-right: auto } .bc-gen-f .bc-us { margin-left: 0 }
+.bcx-work { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: #fbfbfb }
+.bcx-grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-height: 100% }
+.bcx-studio { padding: 20px; border-right: 1px solid var(--line); background: linear-gradient(180deg, var(--tint), #fafafa 45%, #fff) }
+.bcx-studio > div { position: sticky; top: 20px; display: grid; gap: 14px }
+.bcx-row { display: flex; justify-content: space-between; align-items: center }
+.bcx-row h4 { font: 900 10px/1 var(--sans); letter-spacing: .2em; text-transform: uppercase; color: var(--ink) }
+.bcx-mm { padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(36, 36, 36, .25); background: #fff; font: 700 10px/1.4 ui-monospace, monospace }
+.bcx-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 230px; padding: 16px; border-radius: 18px; border: 1px solid rgba(36, 36, 36, .2); background: #fff radial-gradient(rgba(36, 36, 36, .16) 1px, transparent 1px); background-size: 14px 14px }
+.bcx-stage > p { margin-top: 12px; font-size: 10px; font-weight: 600; color: var(--soft); text-align: center }
+.bcx-sticker { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .35); color: #000 }
+.bcx-ln { display: block; width: 100%; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.bcx-ln.h { font-weight: 900; letter-spacing: .06em; text-transform: uppercase }
+.bcx-ln.c { font-weight: 600; letter-spacing: .18em; color: #333 }
+.bcx-ln.n { font-weight: 700 }
+.bcx-ln.s { font-weight: 600; color: #666 }
+.bcx-ln.p { font-weight: 900 }
+.bcx-ln.x { font-weight: 500; color: #777 }
+.bcx-bars, .bcx-below { display: flex; flex-direction: column; align-items: center; width: 100%; margin-top: 2px }
+.bcx-bars > div { display: flex; justify-content: center; width: 100%; overflow: hidden }
+.bcx-bars svg { display: block }
+.bcx-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center }
+.bcx-stats div { padding: 8px 0; border-radius: 12px; border: 1px solid var(--line); background: #fff }
+.bcx-stats b { display: block; font-size: 16px; font-weight: 900; line-height: 1 }
+.bcx-stats small { display: block; margin-top: 5px; font: 900 8.5px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--soft) }
 
-/* scan bar */
-.bc-scan { margin: 4px 0 12px } .bc-scan-bar { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px; border: 2px solid #d3d7da; border-radius: 16px; background: #fff; transition: border-color .2s, box-shadow .2s } .bc-scan-bar:focus-within { border-color: #12232C; box-shadow: 0 0 0 4px rgba(18,35,44,.1) }
-.bc-scan-ic { font-size: 20px; color: #6b7780 } .bc-scan input { flex: 1; border: 0 !important; outline: 0; background: transparent; padding: 10px 4px; font-size: 14px; font-weight: 600; min-width: 0 } .bc-scan-cam { width: 40px; height: 40px; border-radius: 12px; border: 1px solid #d3d7da; font-size: 18px }
-.bc-cam { position: relative; background: #000; border-radius: 16px; overflow: hidden; aspect-ratio: 4 / 3 } .bc-cam video { width: 100%; height: 100%; object-fit: cover } .bc-cam-frame { position: absolute; inset: 18% 12%; border: 2px solid rgba(255,255,255,.85); border-radius: 14px; box-shadow: 0 0 0 999px rgba(0,0,0,.35) }
-.bc-assign { max-height: 300px; overflow: auto; display: grid; gap: 6px; margin: 0; padding: 0; list-style: none } .bc-assign li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #e3e6e8; border-radius: 12px } .bc-assign small { display: block; color: #6b7780 }
-.bc-reg { max-height: 55vh; overflow: auto }
+.bcx-main { display: grid; gap: 16px; align-content: start; min-width: 0; padding: 20px }
+.bcx-card { padding: 16px; border-radius: 18px; border: 1px solid var(--line); background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .05) }
+.bcx-card.flush { padding: 0; overflow: hidden }
+.bcx-ch { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px }
+.bcx-card.flush .bcx-ch { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--line) }
+.bcx-card .bcx-ch h3 { display: flex; align-items: center; gap: 8px; font: 900 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink) }
+.bcx-chip { display: inline-block; max-width: 100%; padding: 3px 10px; border-radius: 999px; background: var(--tint); font: 900 10px/1.4 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.bcx-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px }
+.bcx-count { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; margin-bottom: 12px }
+.bcx-f { display: block; margin: 0; min-width: 0 }
+.bcx-f > span { display: block; margin-bottom: 6px; font: 900 9px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink) }
+.bcx-f > span em { font-style: normal; color: #ef4444 }
+.bcx-f > small { display: block; margin-top: 4px; font-size: 10px; font-weight: 500; color: var(--soft) }
+.bcx-code { display: flex; gap: 8px }
+.bcx-step { display: flex; align-items: center; height: 40px; border: 1px solid var(--line); border-radius: 12px; background: #fff }
+.bcx-step button { display: flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 100%; padding: 0; border: 0; background: none; color: var(--soft) }
+.bcx .bcx-step input { height: 100%; padding: 0; border: 0; box-shadow: none; text-align: center; font-weight: 900; font-size: 14px }
+.bcx-dd { position: relative }
+.bcx-ddi { display: flex; align-items: center; gap: 4px; height: 40px; padding-right: 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff }
+.bcx-ddi:focus-within { border-color: var(--ink) }
+.bcx .bcx-ddi input { height: 100%; border: 0; box-shadow: none; background: none }
+.bcx-menu { position: absolute; left: 0; top: 100%; z-index: 40; width: min(420px, 100%); min-width: 100%; max-height: 240px; overflow: auto; margin: 4px 0 0; padding: 0; list-style: none; background: #fff; border: 1px solid #d1d5db; border-radius: 16px; box-shadow: 0 20px 40px -10px rgba(0, 0, 0, .25) }
+.bcx-menu li { border-bottom: 1px solid #f3f4f6 }
+.bcx-menu li.none { padding: 16px; text-align: center; font-size: 12px; color: #9ca3af }
+.bcx .bcx-menu button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 10px; border: 0; background: none; text-align: left; font-size: 12px; color: var(--ink) }
+.bcx .bcx-menu button:hover { background: #fafafa }
+.bcx-menu button > span { min-width: 0 }
+.bcx-menu button > span:last-child { flex: none; text-align: right }
+.bcx-menu b { font-weight: 600; margin-right: 6px }
+.bcx-menu i { display: inline-block; padding: 1px 6px; border-radius: 5px; font: 600 9px/1.4 var(--sans); border: 1px solid }
+.bcx-menu i.has { background: #fef3c7; color: #78350f; border-color: #fcd34d }
+.bcx-menu i.none { background: #d1fae5; color: #065f46; border-color: #a7f3d0 }
+.bcx-menu small { display: block; margin-top: 2px; font-size: 10px; color: #9ca3af }
+.bcx-exists { display: flex; gap: 10px; margin-bottom: 12px; padding: 12px; border: 2px solid #fca5a5; border-radius: 12px; background: #fef2f2; color: #7f1d1d; font-size: 12px; font-weight: 500 }
+.bcx-exists svg { flex: none; color: #dc2626 }
+.bcx-exists code { padding: 1px 8px; border: 1px solid #fca5a5; border-radius: 6px; background: #fff; font-weight: 600 }
+.bcx-exists small { display: block; margin-top: 4px; font-size: 11px; font-weight: 600; color: #b91c1c }
+.bcx-all { display: flex; align-items: center; gap: 6px; margin: 0; font: 900 10px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--soft); cursor: pointer }
+.bcx-empty { display: flex; flex-direction: column; align-items: center; padding: 36px 24px; text-align: center }
+.bcx-empty span { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: 12px; border: 1px dashed rgba(36, 36, 36, .5); border-radius: 16px; background: var(--tint) }
+.bcx-empty b { font-size: 12px; font-weight: 900 }
+.bcx-empty p { margin-top: 4px; font-size: 11px; color: var(--soft) }
+.bcx-q { padding: 14px; border-bottom: 1px solid rgba(36, 36, 36, .06) }
+.bcx-q.off { background: #fafafa; opacity: .7 }
+.bcx-qh { display: flex; align-items: center; gap: 12px }
+.bcx-qh > div { flex: 1; min-width: 0 }
+.bcx-qh b, .bcx-qh code { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.bcx-qh b { font-size: 12px; font-weight: 900 }
+.bcx-qh code { font-size: 10px; color: var(--soft) }
+.bcx-qh em { font: normal 900 9px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--soft) }
+.bcx-qh strong { display: flex; align-items: center; justify-content: center; width: 56px; height: 32px; border-radius: 8px; border: 1px solid rgba(36, 36, 36, .3); background: var(--tint); font-size: 12px }
+.bcx-ini { display: flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border-radius: 8px; background: var(--tint); font-size: 11px; font-weight: 900 }
+.bcx-qf { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding-left: 28px }
+.bcx-qf span { height: 32px; padding: 0 8px; border: 1px solid rgba(36, 36, 36, .06); border-radius: 8px; background: rgba(36, 36, 36, .03); font-size: 11px; font-weight: 600; line-height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.bcx-qf span.ph { color: rgba(36, 36, 36, .3) }
+.bcx-sum { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-top: 1px solid rgba(36, 36, 36, .15); background: var(--tint); font-size: 11px; font-weight: 700 }
+.bcx-sum span { display: flex; align-items: center; gap: 6px }
+.bcx-us { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap }
 
-/* ---- generator layout fixes ---- */
-.dpos-sheet.bc-gen { max-width: min(1180px, calc(100vw - 24px)) !important; width: min(1180px, calc(100vw - 24px)) !important; padding: 0 !important }
-.bc-gen .dpos-mhead.bc-gen-h { position: static !important; display: flex !important; justify-content: space-between; align-items: center; margin: 0 !important; padding: 14px 22px !important; border-radius: 0; min-height: 0 }
-.bc-gen .f, .bc-drawer .f, .bc-print .f, .bc-cs .f { display: grid !important; gap: 6px; align-content: start }
-.bc-gen .f > span, .bc-print .f > span { font: 700 10.5px/1.2 var(--display); letter-spacing: .12em; text-transform: uppercase; color: #4a5258 }
-.bc-gen .f input, .bc-gen .f select { width: 100%; min-width: 0 }
-.bc-gen-f .dpos-btn, .bc-gen-f .dpos-btn.ghost { display: inline-flex !important; align-items: center; justify-content: center; padding: 11px 20px; border-radius: 12px; font-weight: 800; letter-spacing: .08em; white-space: nowrap }
-.bc-gen-f .dpos-btn:not(.ghost) { background: #12232C; color: #fff } .bc-gen-f .dpos-btn.ghost { border: 1px solid #12232C; background: #fff; color: #12232C }
-.bc-gen-f .dpos-btn:disabled { opacity: .45 }
-.bc-queue table { width: 100% } .bc-queue th { text-align: left; font: 800 10px/1 var(--display); letter-spacing: .14em; color: #6b7780; padding: 12px 14px } .bc-queue td { padding: 12px 14px; border-top: 1px solid #f0f1f2; vertical-align: middle } .bc-queue .r, .bc-queue th.r { text-align: right }
-.bc-n { width: 60px; padding: 6px 8px; border: 1px solid #cfd3d6; border-radius: 8px; text-align: right }
-.dpos-sheet .bc-info + .f, .dpos-sheet label.f { display: grid; gap: 6px }
+/* settings drawer */
+.bcx-drawer { display: flex; flex-direction: column; width: 100%; max-width: 384px; height: 100%; background: #fff; box-shadow: -20px 0 50px rgba(0, 0, 0, .3) }
+.bcx-dbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 24px; align-content: start; padding: 20px; background: #fbfbfb }
+.bcx-st { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px }
+.bcx-st span { display: flex; align-items: center; gap: 8px; font: 900 10px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase }
+.bcx-st i { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px; background: #e9e9e9; font: normal 900 9px/1 var(--sans) }
+.bcx-st em { font: normal 700 9px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: rgba(36, 36, 36, .4) }
+.bcx-printers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.bcx .bcx-printers button { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: #fff; text-align: left; color: var(--ink) }
+.bcx .bcx-printers button.on { border-color: var(--ink); background: var(--tint); box-shadow: 0 0 0 2px rgba(36, 36, 36, .12) }
+.bcx-printers button > span { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin-bottom: 4px; border-radius: 8px; background: rgba(36, 36, 36, .06) }
+.bcx-printers button.on > span { background: var(--ink); color: #fff }
+.bcx-printers b { font-size: 11px; font-weight: 900 }
+.bcx-printers small { font-size: 10px; font-weight: 600; color: var(--soft) }
+.bcx-printers i { position: absolute; top: 10px; right: 10px; display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ink); color: #fff }
+.bcx-sizes { display: grid; gap: 6px }
+.bcx-size { display: flex; align-items: center; gap: 6px; padding-right: 10px; border-radius: 12px; border: 1px solid var(--line); background: #fff }
+.bcx-size.on { border-color: var(--ink); background: var(--tint) }
+.bcx .bcx-size > button:first-child { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 10px 12px; border: 0; background: none; text-align: left; color: var(--ink) }
+.bcx-size > button i { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(36, 36, 36, .2) }
+.bcx-size.on > button i { border-color: var(--ink); background: radial-gradient(var(--ink) 0 3.5px, transparent 4px) }
+.bcx-size > button span { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.bcx-size.on > button span { font-weight: 900 }
+.bcx-size code { padding: 2px 6px; border-radius: 6px; background: rgba(36, 36, 36, .06); font-size: 9px; font-weight: 700 }
+.bcx-size em { padding: 2px 6px; border-radius: 6px; background: #e4e4e4; font: normal 900 8px/1.4 var(--sans); letter-spacing: .08em; text-transform: uppercase }
+.bcx .bcx-size .del { display: flex; padding: 4px; border: 0; background: none; color: #ef4444 }
+.bcx .bcx-custom { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 11px; border-radius: 12px; border: 1px dashed rgba(36, 36, 36, .5); background: #fff; font: 900 10px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink) }
+.bcx-toggles { border-radius: 16px; border: 1px solid var(--line); background: #fff; overflow: hidden }
+.bcx .bcx-toggles button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid rgba(36, 36, 36, .06); background: none; text-align: left; color: var(--ink) }
+.bcx-toggles button > span { min-width: 0 }
+.bcx-toggles b, .bcx-toggles small { display: block }
+.bcx-toggles b { font-size: 11px; font-weight: 900 }
+.bcx-toggles small { font-size: 10px; font-weight: 600; color: var(--soft) }
+.bcx-toggles i { position: relative; flex: none; width: 36px; height: 20px; border-radius: 999px; background: rgba(36, 36, 36, .18); transition: background .2s }
+.bcx-toggles i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: left .2s }
+.bcx-toggles i.on { background: var(--ink) }
+.bcx-toggles i.on::after { left: 18px }
 
-/* ---- billing scan bar, as in the reference: big rounded bar, scan-frame icon, bold grey placeholder, camera button ---- */
-.bc-scan { margin: 14px 0 16px }
-.bc-scan-bar { gap: 14px; padding: 9px 12px 9px 20px; border: 2.5px solid #cfd2d6; border-radius: 20px; background: #fff; min-height: 66px; box-shadow: none }
-.bc-scan-bar:focus-within { border-color: #8d949b; box-shadow: 0 0 0 4px rgba(141,148,155,.14) }
-.bc-scan-ic { flex: none; color: #2b2f33 }
-.bc-scan input { font: 700 16px/1.2 var(--sans) !important; color: #1c1f22; padding: 12px 2px }
-.bc-scan input::placeholder { color: #9aa0a6; font-weight: 800; opacity: 1 }
-.bc-scan-cam { width: 48px; height: 48px; border-radius: 14px; border: 1.5px solid #cfd2d6; display: grid; place-items: center; color: #2b2f33; background: #fff; flex: none; transition: background .2s, border-color .2s } .bc-scan-cam:hover { background: #f3f4f5; border-color: #8d949b }
+/* custom size */
+.bcx-form { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0 }
+.bcx-fbody { flex: 1; min-height: 0; overflow-y: auto; padding: 22px }
+.bcx-note { display: flex; gap: 10px; margin-bottom: 14px !important; padding: 9px 14px; border: 1px solid #e5e7eb; border-radius: 12px; background: #f9fafb; font-size: 12px; font-weight: 600 }
+.bcx-note svg { flex: none }
+.bcx .bcx-err { margin-bottom: 14px; padding: 9px 14px; border: 1px solid #fecaca; border-radius: 12px; background: #fef2f2; color: #b91c1c; font-size: 12px; font-weight: 500 }
+.bcx-cs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start }
+.bcx-cs-fields { display: grid; gap: 10px }
+.bcx-cs-prev { display: flex; flex-direction: column; align-items: center; gap: 8px; align-self: center }
+.bcx-cs-prev > span { font: 600 11px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: #4b5563 }
+.bcx-cs-prev > div { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 190px; padding: 16px; border: 1px solid #f3f4f6; border-radius: 16px; background: #f9fafb; overflow: hidden }
+.bcx-cs-prev em { position: absolute; top: 12px; right: 12px; padding: 2px 6px; border-radius: 5px; background: #dc2626; color: #fff; font: normal 600 9px/1.4 var(--sans) }
+.bcx-cs-lbl { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 120px; padding: 10px; border: 1px solid #d1d5db; border-radius: 12px; background: #fff; box-shadow: 0 4px 10px rgba(0, 0, 0, .1) }
+.bcx-cs-lbl b { font-size: 9px; font-weight: 600 }
+.bcx-cs-lbl u { width: 46px; height: 24px; margin: 4px 0; background: repeating-linear-gradient(90deg, #000 0 2px, #fff 2px 3.5px, #000 3.5px 4.5px, #fff 4.5px 6px) }
+.bcx-cs-lbl code, .bcx-cs-lbl small { font-size: 8px; color: #6b7280 }
+.bcx-cs-lbl i { position: absolute; padding: 0 4px; border-radius: 4px; background: #4b5563; color: #fff; font: normal 500 8px/1.5 var(--sans) }
+.bcx-cs-lbl i.v { left: -14px; top: 50%; transform: translateY(-50%) rotate(-90deg) }
+.bcx-cs-lbl i.w { bottom: 2px; left: 50%; transform: translateX(-50%) }
+
+/* print preview */
+.bcx-sheet { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 20px; padding: 28px; background: #fbfbfb radial-gradient(rgba(36, 36, 36, .14) 1px, transparent 1px); background-size: 14px 14px }
+.bcx-sheet figure { display: flex; flex-direction: column; align-items: center }
+.bcx-sheet figcaption { margin-bottom: 8px; padding: 2px 10px; border-radius: 999px; border: 1px solid rgba(36, 36, 36, .2); background: #fff; font: 900 9px/1.4 var(--sans); letter-spacing: .08em; text-transform: uppercase }
+.bcx-ready { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.bcx-ready::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #10b981 }
+
+/* billing scan bar */
+.bcx-scan { margin: 10px 0 14px }
+.bcx-scan form { display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px; border: 1px solid rgba(36, 36, 36, .15); border-radius: 12px; background: #fff }
+.bcx-scan form:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(36, 36, 36, .1) }
+.bcx-sico { display: flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; border-radius: 8px; background: var(--ink); color: #fff }
+.bcx.bcx-scan form input { flex: 1; height: 30px; padding: 0 4px; border: 0; box-shadow: none; background: none; font-size: 13px }
+.bcx .bcx-sadd, .bcx .bcx-scam { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 30px; padding: 0 12px; border-radius: 8px; font: 900 10px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase }
+.bcx .bcx-sadd { border: 0; background: var(--ink); color: #fff }
+.bcx .bcx-scam { border: 1px solid var(--line); background: #fff; color: var(--ink) }
+.bcx .bcx-scam:hover { background: var(--ink); color: #fff }
+.bcx .bcx-toast { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 12px; border: 1px solid; border-radius: 999px; font-size: 12px; font-weight: 500 }
+.bcx-toast.ok { background: #ecfdf5; color: #065f46; border-color: #6ee7b7 }
+.bcx-toast.bad { background: #fff1f2; color: #9f1239; border-color: #fda4af }
+
+/* camera + scan prompt */
+.bcx-cam { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px; overflow: auto }
+.bcx-cam > div { position: relative; width: 100%; max-width: 320px; aspect-ratio: 1; border: 2px solid var(--ink); border-radius: 16px; overflow: hidden; background: #000 }
+.bcx-cam video { width: 100%; height: 100%; object-fit: cover }
+.bcx-cam u { position: absolute; left: 24px; right: 24px; top: 50%; height: 2px; background: #ef4444; box-shadow: 0 0 12px red }
+.bcx-cam s { position: absolute; inset: 24px; border: 2px dashed rgba(156, 163, 175, .6); border-radius: 12px; pointer-events: none }
+.bcx-cam select { max-width: 320px }
+.bcx-cam > p { font-size: 12px; font-weight: 600; color: var(--soft); text-align: center }
+.bcx-redir { display: grid; gap: 12px; padding: 20px; background: #fafafa; font-size: 12px; font-weight: 500 }
+.bcx-amber { display: flex; gap: 10px; padding: 12px; border: 1px solid #fde68a; border-radius: 16px; background: #fffbeb; color: #451a03; font-weight: 600; line-height: 1.6 }
+.bcx-amber svg { flex: none; color: #d97706 }
+
+/* inventory: barcode status and buttons */
+.bcx-none { display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid rgba(245, 158, 11, .4); border-radius: 6px; background: #fef3c7; color: #92400e; font: 900 9px/1.4 var(--sans); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap }
+.bcx-card-codes { margin: 6px 0 2px; text-align: left }
+.bcx-cline { display: flex; align-items: center; flex-wrap: wrap; gap: 6px }
+.bcx-card-codes code { font: 700 10px/1.4 ui-monospace, monospace; color: rgba(36, 36, 36, .55) }
+.bcx-card-codes .bcx-mini { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; height: 28px; padding: 0 9px; border: 0; border-radius: 8px; background: rgba(36, 36, 36, .06); font: 900 9.5px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: #242424; cursor: pointer }
+.bcx-card-codes .bcx-mini:hover { background: #242424; color: #fff }
+.bcx-card-codes ul { margin: 8px 0 0; padding: 0 0 0 10px; list-style: none; border-left: 2px solid rgba(36, 36, 36, .35) }
+.bcx-card-codes li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0 }
+.bcx-card-codes li > span { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0 }
+.bcx-card-codes li b { font-size: 11px; font-weight: 900 }
 .inv-cats { margin: 4px 0 20px }
 
 /* ---- no category separation in Inventory: one continuous list (the category chips filter instead) ---- */
@@ -97,3 +253,37 @@
 .inv-cats button { flex: 0 0 auto !important; width: auto !important; margin: 0 !important; padding: 11px 20px !important; border-radius: 999px !important; background: #f1efe9; font: 800 12.5px/1 var(--display) !important; letter-spacing: .06em !important; text-transform: uppercase; white-space: nowrap; transition: background .25s, color .25s, transform .25s var(--ease) }
 .inv-cats button:hover:not(.on) { background: #e6e3da; transform: translateY(-1px) }
 .inv-cats button.on { background: #12232C !important; color: #fff !important }
+
+@media (max-width: 1023px) {
+  .bcx-grid { grid-template-columns: 1fr }
+  .bcx-studio { border-right: 0; border-bottom: 1px solid var(--line) }
+  .bcx-studio > div { position: static }
+}
+@media (max-width: 640px) {
+  .bcx-ov { padding: 0 }
+  .bcx-win.gen, .bcx-win.big, .bcx-win.mid { height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0 }
+  .bcx-win.small, .bcx-win.tiny { width: calc(100% - 24px) }
+  .bcx-head { padding: 12px 14px }
+  .bcx-pill { display: none }
+  .bcx-main, .bcx-studio { padding: 14px }
+  .bcx-two, .bcx-count, .bcx-cs { grid-template-columns: 1fr }
+  .bcx-qf { grid-template-columns: 1fr 1fr }
+  .bcx-qh em { display: none }
+  .bcx-foot { padding-left: 10px; padding-right: 10px; gap: 6px }
+  .bcx-foot.between > div { gap: 6px }
+  .bcx-foot .bcx-btn { padding: 0 10px }
+  .bcx .l, .bcx-ready { display: none }
+  .bcx .s, .bcx-scam span { display: inline }
+  .bcx-scam span { display: none }
+}
+
+.dpos-sheet label.f { display: grid; gap: 6px }
+
+/* the admin's own field and code styles must not add a second box inside these */
+.bcx code { background: none; border: 0; padding: 0 }
+.bcx-exists code { padding: 1px 8px; border: 1px solid #fca5a5; background: #fff }
+html body .bcx .bcx-ddi input, html body .bcx .bcx-step input, html body .bcx.bcx-scan form input { border: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important }
+html body .bcx .bcx-step input { padding: 0 !important; text-align: center }
+.bcx-card-codes li > span { flex: 1 }
+.bcx-card-codes li .bcx-none { white-space: normal; line-height: 1.25; letter-spacing: .02em }
+.bcx-card-codes li .bcx-mini { flex: none; margin-left: 0 }
