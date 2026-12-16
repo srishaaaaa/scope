@@ -29,6 +29,9 @@ function client() {
     return { status: r.status, body: await r.json().catch(() => null) };
   };
 }
+// A signed-in shopper (checkout requires an account).
+let shoppers = 0;
+async function shopper() { const c = client(); await c('POST', '/auth/register', { email: `shopper${++shoppers}@test.dev`, password: 'Password123!' }); return c }
 const address = { name: 'Test', phone: '9999999999', line1: '1 Main Road', city: 'Bengaluru', state: 'KA', pin: '560001' };
 const variantOf = async (slug, size) => (await db.query('SELECT v.id FROM product_variants v JOIN products p ON p.id = v.product_id WHERE p.slug = $1 AND v.size = $2 LIMIT 1', [slug, size])).rows[0].id;
 
@@ -93,7 +96,7 @@ test('guest cart merges into the customer cart on sign-in', async () => {
 test('checkout: concurrent buyers cannot oversell the last unit; release restores stock', async () => {
   const v = await variantOf('dusk-silk-dress', 'S'); const stock = async () => (await db.query('SELECT stock_quantity s FROM product_variants WHERE id=$1', [v])).rows[0].s;
   await db.query('UPDATE product_variants SET stock_quantity = 1 WHERE id = $1', [v]);
-  const buyers = await Promise.all([1, 2, 3].map(async () => { const c = client(); await c('POST', '/cart/items', { variantId: v }); return c }));
+  const buyers = await Promise.all([1, 2, 3].map(async () => { const c = await shopper(); await c('POST', '/cart/items', { variantId: v }); return c }));
   const results = await Promise.all(buyers.map(c => c('POST', '/checkout', { email: 'x@test.dev', address })));
   const ok = results.filter(r => r.status === 200), failed = results.filter(r => r.status === 409);
   assert.equal(ok.length, 1); assert.equal(failed.length, 2); assert.equal(await stock(), 0);
@@ -102,8 +105,40 @@ test('checkout: concurrent buyers cannot oversell the last unit; release restore
   assert.equal(await releaseOrder(db, ok[0].body.orderNumber), false, 'release is idempotent');
 });
 
-test('payments: totals computed server-side; only a valid signature marks an order paid', async () => {
+test('checkout requires a signed-in customer; a guest bag carries over after sign-in', async () => {
   const c = client(); const v = await variantOf('banarasi-silk-saree', 'M');
+  await c('POST', '/cart/items', { variantId: v });
+  const guest = await c('POST', '/checkout', { email: 'guest@test.dev', address });
+  assert.equal(guest.status, 401, 'guests cannot place an order or start a payment');
+  assert.equal((await db.query("SELECT count(*)::int n FROM orders WHERE email = 'guest@test.dev'")).rows[0].n, 0, 'no order was created');
+  await c('POST', '/auth/register', { email: 'guest@test.dev', password: 'Password123!' });
+  assert.equal((await c('GET', '/cart')).body.count, 1, 'the bag survives sign-in');
+  const co = await c('POST', '/checkout', { email: 'guest@test.dev', address });
+  assert.equal(co.status, 200);
+  const { releaseOrder } = await import('../lib/orders.js'); await releaseOrder(db, co.body.orderNumber);
+});
+
+test('date of birth: optional at checkout, saved on the account and in the shop customer list; details the shop already has are kept', async () => {
+  const c = client(); const v = await variantOf('banarasi-silk-saree', 'M'); const { releaseOrder } = await import('../lib/orders.js');
+  await c('POST', '/auth/register', { email: 'dob@test.dev', password: 'Password123!' });
+  const inShop = async phone => (await db.query('SELECT name, dob::text AS dob FROM pos_customers WHERE phone = $1', [phone])).rows[0];
+  const buy = async (phone, birthday) => { await c('POST', '/cart/items', { variantId: v }); const r = await c('POST', '/checkout', { email: 'dob@test.dev', address: { ...address, phone }, birthday }); if (r.status === 200) await releaseOrder(db, r.body.orderNumber); return r };
+  assert.equal((await buy('9777700001')).status, 200, 'not required'); assert.equal(await inShop('9777700001'), undefined);
+  for (const bad of ['2999-01-01', '1995-02-31', 'x']) assert.equal((await buy('9777700001', bad)).status, 400, bad);
+  assert.equal((await buy('+91 97777 00001', '1995-04-12')).status, 200);
+  assert.deepEqual(await inShop('9777700001'), { name: address.name, dob: '1995-04-12' });
+  assert.equal((await c('GET', '/auth/profile')).body.profile.birthday, '1995-04-12');
+  assert.equal((await db.query("SELECT count(*)::int AS n FROM orders WHERE shipping_address_snapshot::text LIKE '%1995-04-12%'")).rows[0].n, 0, 'not copied onto the order');
+  // corrected, then removed, in My Profile (no phone there: the last order's number is used)
+  await c('PATCH', '/auth/profile', { name: 'Dob', birthday: '1995-04-13' }); assert.equal((await inShop('9777700001')).dob, '1995-04-13');
+  await c('PATCH', '/auth/profile', { name: 'Dob', birthday: null }); assert.equal((await inShop('9777700001')).dob, null);
+  // a number the shop already knows keeps its own name and date
+  await db.query("INSERT INTO pos_customers (name, phone, dob) VALUES ('Known', '9777700002', '1980-01-05')");
+  assert.equal((await buy('9777700002', '1999-09-09')).status, 200); assert.deepEqual(await inShop('9777700002'), { name: 'Known', dob: '1980-01-05' });
+});
+
+test('payments: totals computed server-side; only a valid signature marks an order paid', async () => {
+  const c = await shopper(); const v = await variantOf('banarasi-silk-saree', 'M');
   await c('POST', '/cart/items', { variantId: v });
   const co = await c('POST', '/checkout', { email: 'buyer@test.dev', address, total: 1, items: [{ price: 1 }] }); // tampered fields ignored
   assert.equal(co.status, 200); assert.equal(co.body.total, 1850000); // prices include GST; free shipping above threshold
@@ -120,7 +155,7 @@ test('payments: totals computed server-side; only a valid signature marks an ord
 });
 
 test('website orders: a paid order gets one invoice in Order History → Online, with the exact total and no stock change', async () => {
-  const c = client(); const v = await variantOf('banarasi-silk-saree', 'L');
+  const c = await shopper(); const v = await variantOf('banarasi-silk-saree', 'L');
   const before = (await db.query('SELECT stock_quantity s FROM product_variants WHERE id = $1', [v])).rows[0].s;
   await c('POST', '/cart/items', { variantId: v });
   const co = await c('POST', '/checkout', { email: 'web@test.dev', address });
@@ -158,6 +193,40 @@ test('orders and reviews are scoped to the owner and gated by purchase', async (
   await staff('PATCH', `/admin/reviews/${pending.id}`, { status: 'published' });
   const pub = (await client()('GET', '/reviews')).body;
   assert.equal(pub.count, 1); assert.equal(pub.average, 5); assert.equal(pub.items[0].author, 'Asha R.');
+});
+
+test('a piece from a paid order can still be reviewed after its product was deleted from the shop', async () => {
+  const buyer = client(); await buyer('POST', '/auth/register', { email: 'gone@test.dev', password: 'Password123!', name: 'Meera Rao' });
+  const v = await variantOf('gold-thread-co-ord', 'M');
+  await buyer('POST', '/cart/items', { variantId: v });
+  const co = await buyer('POST', '/checkout', { email: 'gone@test.dev', address });
+  await buyer('POST', '/payments/verify', { razorpay_order_id: co.body.providerOrderId, razorpay_payment_id: 'pay_g', razorpay_signature: crypto.createHmac('sha256', SECRET).update(`${co.body.providerOrderId}|pay_g`).digest('hex') });
+  // the product is deleted from the shop: the order line keeps only its snapshot
+  const snap = (await db.query("SELECT variant_snapshot->>'image' AS image FROM order_items WHERE order_id = (SELECT id FROM orders WHERE order_number = $1)", [co.body.orderNumber])).rows[0];
+  assert.ok('image' in (await db.query("SELECT variant_snapshot FROM order_items WHERE order_id = (SELECT id FROM orders WHERE order_number = $1)", [co.body.orderNumber])).rows[0].variant_snapshot, 'the order line keeps the piece photo');
+  await db.query("UPDATE order_items SET variant_snapshot = variant_snapshot || '{\"image\": \"/images/kept.jpg\"}'::jsonb WHERE order_id = (SELECT id FROM orders WHERE order_number = $1)", [co.body.orderNumber]);
+  await db.query("UPDATE order_items SET product_id = NULL, variant_id = NULL WHERE order_id = (SELECT id FROM orders WHERE order_number = $1)", [co.body.orderNumber]);
+  const el = (await buyer('GET', '/reviews/eligible')).body;
+  assert.equal(el.length, 1); assert.match(el[0].slug, /^item:\d+$/);
+  assert.equal((await buyer('POST', '/reviews', { slug: el[0].slug, rating: 5, body: 'Loved it, sad it is gone.' })).status, 201);
+  assert.equal((await buyer('POST', '/reviews', { slug: el[0].slug, rating: 4, body: 'Second review attempt here.' })).status, 409);
+  assert.equal((await buyer('GET', '/reviews/eligible')).body.length, 0);
+  assert.equal((await client()('POST', '/reviews', { slug: 'item:999999', rating: 5, body: 'Not my order at all, really.' })).status, 401);
+  const staff = client(); await staff('POST', '/auth/login', { email: 'owner@test.dev', password: 'OwnerPass123!' });
+  const pending = (await staff('GET', '/admin/reviews')).body.find(r => r.email === 'gone@test.dev');
+  assert.ok(pending && pending.product_name, 'admin sees the review with the product name from the order');
+  await staff('PATCH', `/admin/reviews/${pending.id}`, { status: 'published' });
+  const shown = (await client()('GET', '/reviews')).body.items.find(i => i.body === 'Loved it, sad it is gone.');
+  assert.ok(shown && shown.product_name && shown.product_slug === null);
+  assert.equal(shown.product_image, '/images/kept.jpg', 'the photo kept from the order shows on the review');
+  await db.query("DELETE FROM product_reviews WHERE user_id = (SELECT id FROM profiles WHERE email = 'gone@test.dev')");
+});
+
+test('trending only lists pieces that still exist in the shop', async () => {
+  const staff = client(); await staff('POST', '/auth/login', { email: 'owner@test.dev', password: 'OwnerPass123!' });
+  assert.equal((await staff('PUT', '/admin/settings/homepage', { trending: ['gold-thread-co-ord', 'a-piece-that-was-deleted'], collections: [], categories: [] })).status, 200);
+  assert.deepEqual((await client()('GET', '/store')).body.homepage.trending, ['gold-thread-co-ord']);
+  await staff('PUT', '/admin/settings/homepage', { trending: [], collections: [], categories: [] });
 });
 
 test('store settings: empty by default, staff-only to edit, map only for a configured address', async () => {

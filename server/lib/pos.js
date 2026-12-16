@@ -72,7 +72,7 @@ export async function couponAccessProblem(q, c, phone) {
   return hit ? null : 'This coupon is only for the customers it was sent to';
 }
 
-// Short, easy-to-read references: INV-2026-G3AKL for bills, DEP-20261026-8207 for advance orders. Look-alike characters (0/O, 1/I) are left out.
+// Short, easy-to-read references: INV-2026-G3AKL for bills, DEP-2026-48207 for advance orders. Look-alike characters (0/O, 1/I) are left out.
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const randCode = n => Array.from(crypto.randomBytes(n), b => CODE_CHARS[b % CODE_CHARS.length]).join('');
 export const invoiceNo = async (t, channel) => {
@@ -128,7 +128,7 @@ export async function getSale(q, invoice) {
            s.tax_amount AS tax, s.delivery_fee AS "deliveryFee", s.total_amount AS total, s.payment_mode AS "paymentMode",
            s.pay_cash AS "payCash", s.pay_upi AS "payUpi", s.pay_card AS "payCard", s.cash_tendered AS "cashTendered", s.change_given AS change,
            s.payment_ref AS "paymentRef", s.customer_dob::text AS "customerDob", s.coupon_code AS "couponCode", s.notes,
-           s.share_token AS "shareToken", s.bill_date::text AS "billDate", s.customer_address AS "customerAddress", s.source, s.gst_rate AS "gstRate", s.web_order_id IS NOT NULL AS "isWeb", s.created_at AS "createdAt", s.edited_at AS "editedAt", s.tailoring_status AS "tailoringStatus", s.voided_at AS "voidedAt", s.void_reason AS "voidReason", pr.full_name AS cashier
+           s.share_token AS "shareToken", s.bill_date::text AS "billDate", s.customer_address AS "customerAddress", s.source, s.gst_rate AS "gstRate", s.tax_inclusive AS "taxInclusive", s.web_order_id IS NOT NULL AS "isWeb", s.created_at AS "createdAt", s.edited_at AS "editedAt", s.tailoring_status AS "tailoringStatus", s.voided_at AS "voidedAt", s.void_reason AS "voidReason", pr.full_name AS cashier
     FROM pos_sales s LEFT JOIN profiles pr ON pr.id = s.cashier_id WHERE s.invoice_no = $1`, [invoice]);
   if (!sale) return null;
   sale.items = await rows(q, `
@@ -185,8 +185,8 @@ export async function createSale(db, user, d) {
     const invoice = await db.tx(async t => {
       const lines = await resolveLines(t, d.items, { trusted: !!d.trusted });
 
-      let { discountType, discountValue } = d, couponCode = null;
-      if (d.couponCode) {
+      let { discountType, discountValue } = d, couponCode = d.bookedCoupon ?? null; // bookedCoupon: an advance order's coupon, already checked and counted
+      if (d.couponCode && !couponCode) {
         const c = await one(t, 'SELECT * FROM pos_coupons WHERE upper(code) = upper($1) FOR UPDATE', [d.couponCode]);
         const problem = couponProblem(c, lines.reduce((s, l) => s + l.price * l.qty, 0));
         if (problem) throw new HttpError(400, problem, 'bad_coupon');
@@ -203,10 +203,10 @@ export async function createSale(db, user, d) {
       const sale = await one(t, `
         INSERT INTO pos_sales (invoice_no, idempotency_key, channel, customer_name, customer_phone, customer_dob, is_gst, subtotal, discount_type, discount_value, discount_amount,
           tax_amount, delivery_fee, total_amount, payment_mode, pay_cash, pay_upi, pay_card, cash_tendered, change_given, payment_ref, notes, cashier_id, coupon_code,
-          bill_date, customer_address, source, gst_rate, share_token)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29) RETURNING id`,
+          bill_date, customer_address, source, gst_rate, share_token, tax_inclusive)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30) RETURNING id`,
         [number, d.idempotencyKey, d.channel, d.customerName, d.customerPhone, d.customerDob ?? null, d.isGst, bill.subtotal, discountType, discountValue, bill.discount,
-          bill.tax, bill.deliveryFee, bill.total, d.paymentMode, pay.cash, pay.upi, pay.card, pay.tendered, pay.change, d.paymentRef ?? null, d.notes ?? null, user.id, couponCode, billDate, d.customerAddress ?? '', d.source ?? 'offline', d.isGst ? (d.gstRate ?? null) : null, crypto.randomBytes(16).toString('base64url')]);
+          bill.tax, bill.deliveryFee, bill.total, d.paymentMode, pay.cash, pay.upi, pay.card, pay.tendered, pay.change, d.paymentRef ?? null, d.notes ?? null, user.id, couponCode, billDate, d.customerAddress ?? '', d.source ?? 'offline', d.isGst ? (d.gstRate ?? null) : null, crypto.randomBytes(16).toString('base64url'), !!(d.isGst && d.gstInclusive)]);
       for (const l of bill.lines) {
         if (l.variantId) {
           const u = await t.query('UPDATE product_variants SET stock_quantity = stock_quantity - $1 WHERE id = $2 AND stock_quantity >= $1 RETURNING stock_quantity', [l.qty, l.variantId]);
@@ -297,7 +297,11 @@ export async function report(db, from, to, channel = 'retail', gst = 'all', sour
            COUNT(DISTINCT COALESCE(NULLIF(s.customer_phone, ''), NULLIF(lower(s.customer_name), ''))) FILTER (WHERE ${done})::int AS customers
     FROM pos_sales s WHERE ${range}`, p);
   const units = (await one(db, `SELECT COALESCE(SUM(i.quantity), 0)::int AS n FROM pos_sale_items i JOIN pos_sales s ON s.id = i.sale_id WHERE ${done} AND ${range}`, p)).n;
-  const expenses = channel === 'retail' ? (await one(db, 'SELECT COALESCE(SUM(amount), 0)::int AS n FROM pos_expenses WHERE expense_date BETWEEN $1::date AND $2::date', [from, to])).n : 0;
+  const ded = channel === 'retail' ? deductSql(await expenseDeduct(db)) : '';
+  const expenses = channel === 'retail' ? (await one(db, `SELECT COALESCE(SUM(amount), 0)::int AS n FROM pos_expenses WHERE expense_date BETWEEN $1::date AND $2::date${ded}`, [from, to])).n : 0;
+  // the same subtracted expenses, by how they were paid (cash / GPay / card): taken off that mode's money in analytics
+  const expenseBy = { cash: 0, upi: 0, card: 0 };
+  if (channel === 'retail') for (const x of await rows(db, `SELECT payment_mode AS m, COALESCE(SUM(amount), 0)::int AS n FROM pos_expenses WHERE expense_date BETWEEN $1::date AND $2::date${ded} GROUP BY payment_mode`, [from, to])) if (x.m in expenseBy) expenseBy[x.m] = x.n;
   let costs = { enabled: false, stockCost: 0, stockProducts: 0, soldCost: 0, soldUnits: units, margin: 0 };
   if (await hasCostColumns(db)) {
     const st = await one(db, `SELECT COALESCE(SUM(v.stock_quantity::bigint * p.cost_price), 0)::text AS cost, COUNT(DISTINCT p.id) FILTER (WHERE v.stock_quantity > 0)::int AS n
@@ -329,13 +333,15 @@ export async function report(db, from, to, channel = 'retail', gst = 'all', sour
   // Revenue per payment method: a split bill's cash part counts as cash and its GPay part as GPay (never as a separate "split" pot).
   const byMethod = {};
   for (const m of ['cash', 'upi', 'card']) byMethod[m] = await one(db, `SELECT COUNT(*) FILTER (WHERE s.pay_${m} > 0)::int AS bills, COALESCE(SUM(s.pay_${m}), 0)::int AS amount FROM pos_sales s WHERE ${done} AND s.channel = $3 AND ${dayExpr} BETWEEN $1::date AND $2::date${g}${src}`, p);
-  for (const m of ['cash', 'upi', 'card']) byMethod[m].refunded = retBy[m] || 0;
+  for (const m of ['cash', 'upi', 'card']) { byMethod[m].refunded = retBy[m] || 0; byMethod[m].expenses = expenseBy[m] }
+  // bills paid with more than one method (their parts are already counted under each method above)
+  const splitBills = await one(db, `SELECT COUNT(*)::int AS bills, COALESCE(SUM(s.total_amount), 0)::int AS amount FROM pos_sales s WHERE ${done} AND s.channel = $3 AND s.payment_mode = 'split' AND ${dayExpr} BETWEEN $1::date AND $2::date${g}${src}`, p);
   const grossRevenue = totals.revenue;
   totals.revenue -= ret.total; totals.tax -= ret.tax; totals.cash -= retBy.cash; totals.upi -= retBy.upi; totals.card -= retBy.card;
   totals.gstSales -= retBy.gst; totals.nonGstSales -= retBy.nonGst; totals.offlineSales -= retBy.offline; totals.onlineSales -= retBy.online;
   const unitsNet = units - retUnits;
   costs.soldUnits = unitsNet; costs.soldCost -= retCost; costs.margin -= (retRev - retCost);
-  const expenseByCategory = channel === 'retail' ? await rows(db, 'SELECT category, SUM(amount)::int AS amount, COUNT(*)::int AS entries FROM pos_expenses WHERE expense_date BETWEEN $1::date AND $2::date GROUP BY category ORDER BY amount DESC', [from, to]) : [];
+  const expenseByCategory = channel === 'retail' ? await rows(db, `SELECT category, SUM(amount)::int AS amount, COUNT(*)::int AS entries FROM pos_expenses WHERE expense_date BETWEEN $1::date AND $2::date${ded} GROUP BY category ORDER BY amount DESC`, [from, to]) : [];
   const daily = await rows(db, `SELECT ${dayExpr}::text AS day, COUNT(*)::int AS bills, SUM(s.total_amount)::int AS revenue FROM pos_sales s WHERE ${done} AND ${range} GROUP BY 1 ORDER BY 1`, p);
   for (const d of retDaily) { const row = daily.find(x => x.day === d.day); if (row) row.revenue -= d.revenue; else daily.push({ day: d.day, bills: 0, revenue: -d.revenue }) }
   daily.sort((a, b) => a.day.localeCompare(b.day));
@@ -367,12 +373,33 @@ export async function report(db, from, to, channel = 'retail', gst = 'all', sour
   const retWeek = await rows(db, `SELECT ${rDay}::text AS day, SUM(r.total)::int AS revenue FROM pos_returns r JOIN pos_sales s ON s.id = r.sale_id WHERE s.channel = $1 AND ${rDay} BETWEEN $2::date AND $3::date${g} GROUP BY 1`, [channel, iso(mon), iso(sun)]).catch(() => []);
   const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setUTCDate(mon.getUTCDate() + i); return (wk.find(r => r.day === iso(d))?.revenue ?? 0) - (retWeek.find(r => r.day === iso(d))?.revenue ?? 0) });
   const jan1 = new Date(Date.UTC(year, 0, 1)), weekNo = Math.ceil(((t - jan1) / 86400000 + ((jan1.getUTCDay() + 6) % 7) + 1) / 7);
-  return { from, to, channel, gst, source, payment, ...totals, grossRevenue, returned: ret, returnedBy: retBy, units: unitsNet, expenses, expenseByCategory, costs, cogs: costs.soldCost, gross: totals.revenue - costs.soldCost, net: totals.revenue - costs.soldCost - expenses, average: totals.bills ? Math.round(totals.revenue / totals.bills) : 0,
-    topProduct: products[0]?.name ?? null, daily, products, allProducts, byMethod, coupons, discountedList, year, monthly, week, weekNo };
+  return { from, to, channel, gst, source, payment, ...totals, grossRevenue, returned: ret, returnedBy: retBy, units: unitsNet, expenses, expenseBy, expenseByCategory, costs, cogs: costs.soldCost, gross: totals.revenue - costs.soldCost, net: totals.revenue - costs.soldCost - expenses, average: totals.bills ? Math.round(totals.revenue / totals.bills) : 0,
+    topProduct: products[0]?.name ?? null, daily, products, allProducts, byMethod, splitBills, coupons, discountedList, year, monthly, week, weekNo };
 }
 
 // ---- expenses ----
-export const listExpenses = (db, from, to) => rows(db, `SELECT id, title, category, amount, payment_mode AS "paymentMode", notes, expense_date::text AS date FROM pos_expenses WHERE expense_date BETWEEN $1::date AND $2::date ORDER BY expense_date DESC, id DESC LIMIT 500`, [from, to]);
+export const DEFAULT_DEDUCT = { modes: { cash: true, upi: true, card: true }, skip: [] };
+export async function expenseDeduct(db) {
+  const d = await getSetting(db, 'expense_deduct', null);
+  return { modes: { ...DEFAULT_DEDUCT.modes, ...(d?.modes || {}) }, skip: Array.isArray(d?.skip) ? d.skip.map(Number).filter(Boolean) : [] };
+}
+// SQL filter for the expenses that analytics subtracts
+const deductSql = d => {
+  const modes = Object.entries(d.modes).filter(([, on]) => on).map(([m]) => `'${m.replace(/[^a-z]/g, '')}'`);
+  return ` AND payment_mode IN (${modes.length ? modes.join(',') : "''"})${d.skip.length ? ` AND id NOT IN (${d.skip.map(Number).join(',')})` : ''}`;
+};
+// Money left in each payment mode, over all time: taken on bills (retail and wholesale) plus deposits on open advance orders,
+// less refunds and every expense, whether or not analytics subtracts it.
+export async function modeBalances(db) {
+  const M = ['cash', 'upi', 'card'], out = { cash: 0, upi: 0, card: 0 };
+  const add = (r, sign) => { for (const m of M) out[m] += sign * Number(r?.[m] || 0) };
+  add(await one(db, "SELECT SUM(pay_cash)::text AS cash, SUM(pay_upi)::text AS upi, SUM(pay_card)::text AS card FROM pos_sales WHERE status = 'completed'"), 1);
+  add(await one(db, "SELECT SUM(r.refund_cash)::text AS cash, SUM(r.refund_upi)::text AS upi, SUM(r.refund_card)::text AS card FROM pos_returns r JOIN pos_sales s ON s.id = r.sale_id WHERE s.status = 'completed'"), -1);
+  for (const a of await rows(db, "SELECT deposit, deposit_mode, to_jsonb(a) -> 'deposit_split' AS dsplit FROM pos_advances a WHERE status IN ('pending', 'ready')")) add(depositSplitOf(a), 1);
+  for (const x of await rows(db, 'SELECT payment_mode AS m, SUM(amount)::text AS n FROM pos_expenses GROUP BY payment_mode')) if (x.m in out) out[x.m] -= Number(x.n);
+  return out;
+}
+export const listExpenses = async (db, from, to) => { const d = await expenseDeduct(db); return (await rows(db, `SELECT id, title, category, amount, payment_mode AS "paymentMode", notes, expense_date::text AS date FROM pos_expenses WHERE expense_date BETWEEN $1::date AND $2::date ORDER BY expense_date DESC, id DESC LIMIT 500`, [from, to])).map(x => ({ ...x, subtract: d.modes[x.paymentMode] !== false && !d.skip.includes(x.id) })) };
 
 export const getSetting = async (db, key, fallback) => (await one(db, 'SELECT value FROM pos_settings WHERE key = $1', [key]))?.value ?? fallback;
 export const putSetting = (db, key, value) => db.query('INSERT INTO pos_settings (key, value) VALUES ($1,$2) ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = now()', [key, JSON.stringify(value)]);
@@ -398,6 +425,7 @@ export const listCustomers = (db, q = '') => {
   const like = `%${q.replace(/[\\%_]/g, m => '\\' + m)}%`;
   return rows(db, `
     SELECT c.id, c.name, c.phone, c.dob::text AS dob, c.notes, c.created_at AS "createdAt",
+           (SELECT s2.customer_address FROM pos_sales s2 WHERE ${PHONE_SQL('s2.customer_phone')} = c.phone AND COALESCE(s2.customer_address, '') <> '' ORDER BY s2.id DESC LIMIT 1) AS address,
            COALESCE(st.bills, 0)::int AS bills, COALESCE(st.spent, 0)::int AS spent
     FROM pos_customers c
     LEFT JOIN LATERAL (SELECT COUNT(*) AS bills, SUM(s.total_amount) AS spent FROM pos_sales s WHERE s.status = 'completed' AND ${PHONE_SQL('s.customer_phone')} = c.phone) st ON true
@@ -464,7 +492,7 @@ export const listProducts = async (db, q = '', onlyId = null) => {
                      FROM product_variants v WHERE v.product_id = p.id), '[]'::json) AS variants
     FROM products p LEFT JOIN categories c ON c.id = p.category_id
     WHERE ($3::int IS NULL OR p.id = $3) AND ($1 = '' OR p.name ILIKE $2 OR c.name ILIKE $2 OR upper(c.code) = upper($1) OR EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id AND v.sku ILIKE $2))
-    ORDER BY p.name, p.id LIMIT 400`, [q.trim(), like, onlyId]);
+    ORDER BY p.id LIMIT 400`, [q.trim(), like, onlyId]); // first added first
 };
 
 // ---- shop details printed on invoices (also used by the public invoice page) ----
@@ -476,9 +504,12 @@ export async function shopInfo(db) {
   const st = (await one(db, "SELECT value FROM store_settings WHERE key = 'store'"))?.value ?? {};
   const logo = (await one(db, "SELECT value FROM store_settings WHERE key = 'branding'"))?.value?.logo ?? null;
   const cfg = { ...INVOICE_DEFAULTS, ...(await getSetting(db, 'invoice', {})) };
+  const ig = (await one(db, "SELECT value FROM store_settings WHERE key = 'social'"))?.value?.instagram?.handle ?? null;
+  // Bills follow Website & store location (Settings); the old bill-only shop profile values are only a fallback.
   const lines = String(cfg.shopAddress || '').split('\n').map(s => s.trim()).filter(Boolean);
-  return { name: cfg.shopName || st.name || 'SCOPE 13', address: lines.length ? lines : (st.address ?? []), phone: cfg.shopPhone || st.phone || null, email: cfg.shopEmail || st.email || null, logo,
-    accent: cfg.accent || '', ownerName: cfg.ownerName || '', city: cfg.city || '', hours: cfg.hours || '', whatsapp: cfg.whatsapp || '', instagram: cfg.instagram || '', shopNameTamil: cfg.shopNameTamil || '',
+  const addr = Array.isArray(st.address) && st.address.length ? st.address : lines;
+  return { name: st.name || cfg.shopName || 'SCOPE 13', address: addr, phone: st.phone || cfg.shopPhone || null, email: st.email || cfg.shopEmail || null, logo,
+    accent: cfg.accent || '', ownerName: st.owner || cfg.ownerName || '', city: cfg.city || '', hours: st.hours?.label || cfg.hours || '', whatsapp: cfg.whatsapp || '', instagram: ig || cfg.instagram || '', shopNameTamil: cfg.shopNameTamil || '',
     gstin: cfg.gstin || '', showGst: { retail: !!cfg.showGstRetail, wholesale: !!cfg.showGstWholesale }, deliveryPresets: cfg.deliveryPresets ?? [], state: cfg.state, terms: cfg.terms, hsn: cfg.hsn || '' };
 }
 
@@ -486,12 +517,34 @@ export async function shopInfo(db) {
 const advCols = `a.code, a.status, a.customer_name AS "customerName", a.customer_phone AS "customerPhone", a.customer_address AS "customerAddress",
   a.is_gst AS "isGst", a.gst_rate AS "gstRate", a.discount_type AS "discountType", a.discount_value AS "discountValue", a.delivery_fee AS "deliveryFee",
   a.subtotal, a.discount_amount AS discount, a.tax_amount AS tax, a.total_amount AS total, a.deposit, (a.total_amount - a.deposit) AS balance, a.deposit_mode AS "depositMode", to_jsonb(a) -> 'deposit_split' AS "depositSplit",
-  a.delivery_date::text AS "deliveryDate", a.notes, a.finalized_invoice AS "invoiceNo", a.created_at AS "createdAt", a.finalized_at AS "finalizedAt", a.cancelled_at AS "cancelledAt"`;
+  a.delivery_date::text AS "deliveryDate", to_jsonb(a) ->> 'coupon_code' AS "couponCode", a.notes, a.finalized_invoice AS "invoiceNo", a.created_at AS "createdAt", a.finalized_at AS "finalizedAt", a.cancelled_at AS "cancelledAt"`;
+
+// Migration 044 adds pos_advances.coupon_code; until it is applied the coupon still sets the discount, only its code is not kept.
+let advCouponKnown = false, advCouponAt = 0;
+async function hasAdvanceCoupon(q) {
+  if (advCouponKnown) return true;
+  if (Date.now() - advCouponAt < 60_000) return false;
+  advCouponAt = Date.now();
+  advCouponKnown = !!(await one(q, `SELECT 1 AS x FROM information_schema.columns WHERE table_name = 'pos_advances' AND column_name = 'coupon_code'`));
+  return advCouponKnown;
+}
 
 export async function createAdvance(db, user, d) {
   const code = await db.tx(async t => {
     const lines = await resolveLines(t, d.items, { checkStock: true });
-    const bill = computeBill(lines, { isGst: d.isGst, gstRate: d.gstRate ?? null, discountType: d.discountType, discountValue: d.discountValue, deliveryFee: d.deliveryFee, inclusive: !!d.gstInclusive });
+    // a coupon is checked and its use counted now, like on a normal bill; the order keeps its code
+    let { discountType, discountValue } = d, couponCode = null;
+    if (d.couponCode) {
+      const c = await one(t, 'SELECT * FROM pos_coupons WHERE upper(code) = upper($1) FOR UPDATE', [d.couponCode]);
+      const problem = couponProblem(c, lines.reduce((s, l) => s + l.price * l.qty, 0));
+      if (problem) throw new HttpError(400, problem, 'bad_coupon');
+      const access = await couponAccessProblem(t, c, d.customerPhone);
+      if (access) throw new HttpError(400, access, 'bad_coupon');
+      ({ discount_type: discountType, discount_value: discountValue, code: couponCode } = c);
+      await t.query('UPDATE pos_coupons SET used_count = used_count + 1 WHERE id = $1', [c.id]);
+    }
+    d = { ...d, discountType, discountValue };
+    const bill = computeBill(lines, { isGst: d.isGst, gstRate: d.gstRate ?? null, discountType, discountValue, deliveryFee: d.deliveryFee, inclusive: !!d.gstInclusive });
     if (d.deposit > bill.total) throw new HttpError(400, 'The advance cannot be more than the bill total', 'bad_deposit');
     const dep = splitOf(d.depositMode, d.deposit, d.depositSplit, 'deposit');
     const depModes = Object.keys(dep).filter(k => dep[k] > 0);
@@ -499,7 +552,7 @@ export async function createAdvance(db, user, d) {
     const depositMode = depModes.length === 1 ? depModes[0] : depModes.sort((x, y) => dep[y] - dep[x])[0] ?? 'cash';
     let number = '';
     for (let i = 0; i < 12 && !number; i++) {
-      const c = `DEP-${istDate().replace(/-/g, '')}-${String(crypto.randomInt(0, 10000)).padStart(4, '0')}`;
+      const c = `DEP-${istDate().slice(0, 4)}-${String(crypto.randomInt(0, 100000)).padStart(5, '0')}`;
       if (!await one(t, 'SELECT 1 AS x FROM pos_advances WHERE code = $1', [c])) number = c;
     }
     if (!number) throw new HttpError(500, 'Could not create an advance order number. Please try again.');
@@ -510,6 +563,7 @@ export async function createAdvance(db, user, d) {
       [number, d.customerName, d.customerPhone, d.customerAddress ?? '', d.isGst, d.isGst ? (d.gstRate ?? null) : null, d.discountType, d.discountValue, d.deliveryFee, JSON.stringify(items),
         bill.subtotal, bill.discount, bill.tax, bill.total, d.deposit, depositMode, d.deliveryDate ?? null, d.notes ?? null, user.id, !!d.gstInclusive]);
     if (depModes.length > 1) await t.query('UPDATE pos_advances SET deposit_split = $2 WHERE code = $1', [number, JSON.stringify(dep)]);
+    if (couponCode && await hasAdvanceCoupon(t)) await t.query('UPDATE pos_advances SET coupon_code = $2 WHERE code = $1', [number, couponCode]);
     const ph = normPhone(d.customerPhone);
     if (ph) await t.query(`INSERT INTO pos_customers (name, phone, dob) VALUES ($1,$2,$3) ON CONFLICT (phone) DO UPDATE SET name = COALESCE(NULLIF(EXCLUDED.name, ''), pos_customers.name), dob = COALESCE(EXCLUDED.dob, pos_customers.dob), updated_at = now()`, [d.customerName, ph, d.customerDob ?? null]);
     await audit(t, user.id, 'pos.advance.create', 'pos_advance', number, { total: bill.total, deposit: d.deposit });
@@ -527,7 +581,7 @@ export const listAdvances = (db, { status = 'all', q = '' }) => {
   const like = `%${q.replace(/[\\%_]/g, m => '\\' + m)}%`;
   return rows(db, `SELECT ${advCols}, jsonb_array_length(a.items)::int AS "itemCount", (SELECT string_agg(((e->>'qty') || '× ' || (e->>'name')), ', ') FROM jsonb_array_elements(a.items) e) AS "itemsText" FROM pos_advances a
     WHERE ($1 = 'all' OR a.status = $1) AND ($2 = '' OR a.code ILIKE $3 OR a.customer_name ILIKE $3 OR a.customer_phone ILIKE $3 OR a.status ILIKE $3 OR a.items::text ILIKE $3)
-    ORDER BY (a.status IN ('pending','ready')) DESC, a.delivery_date NULLS LAST, a.id DESC LIMIT 300`, [status, q.trim(), like]);
+    ORDER BY a.created_at DESC, a.id DESC LIMIT 300`, [status, q.trim(), like]);
 };
 
 export async function setAdvanceStatus(db, user, code, status) {
@@ -536,6 +590,8 @@ export async function setAdvanceStatus(db, user, code, status) {
   if (a.status === 'completed') throw new HttpError(409, 'This advance order is already billed', 'already_completed');
   if (a.status === 'cancelled') throw new HttpError(409, 'This advance order was cancelled', 'cancelled');
   await db.query("UPDATE pos_advances SET status = $2, cancelled_at = CASE WHEN $2 = 'cancelled' THEN now() ELSE NULL END WHERE id = $1", [a.id, status]);
+  const cc = status === 'cancelled' ? (await one(db, "SELECT to_jsonb(a) ->> 'coupon_code' AS c FROM pos_advances a WHERE a.id = $1", [a.id]))?.c : null;
+  if (cc) await db.query('UPDATE pos_coupons SET used_count = GREATEST(used_count - 1, 0) WHERE upper(code) = upper($1)', [cc]);
   await audit(db, user.id, 'pos.advance.' + status, 'pos_advance', code);
   return getAdvance(db, code);
 }
@@ -556,7 +612,7 @@ export async function finalizeAdvance(db, user, code, { balanceMode, balanceSpli
     idempotencyKey: `advance-${a.id}-final`, channel: 'retail', source: 'offline', trusted: true,
     items: a.items.map(i => i.variantId ? { variantId: i.variantId, qty: i.qty, price: i.price, taxRate: i.taxRate, ...(i.measure ? { measure: i.measure } : {}) } : { name: i.name, sku: i.sku, price: i.price, qty: i.qty, taxRate: i.taxRate, ...(i.measure ? { measure: i.measure } : {}) }),
     customerName: a.customer_name, customerPhone: a.customer_phone, customerAddress: a.customer_address, isGst: a.is_gst, gstRate: a.gst_rate ?? undefined, gstInclusive: a.gst_inclusive,
-    discountType: a.discount_type, discountValue: a.discount_value, deliveryFee: a.delivery_fee, paymentMode, cashTendered: paymentMode === 'cash' ? a.total_amount : undefined,
+    discountType: a.discount_type, discountValue: a.discount_value, deliveryFee: a.delivery_fee, paymentMode, bookedCoupon: a.coupon_code ?? null, cashTendered: paymentMode === 'cash' ? a.total_amount : undefined,
     payments: { cash: b.cash, upi: b.upi, card: b.card }, paymentRef, notes: `Advance order ${code}${a.notes ? ' · ' + a.notes : ''}`,
   });
   // cash handed over for the balance and the change given back
@@ -570,19 +626,22 @@ export async function finalizeAdvance(db, user, code, { balanceMode, balanceSpli
 // Correct an invoice after billing: customer details, bill date and the note. Money, items and stock are never changed here (use Return / Void for that).
 export async function editSale(db, user, invoice, d) {
   await db.tx(async t => {
-    const s = await one(t, 'SELECT id, status, web_order_id, is_gst, gst_rate, discount_type, discount_value, delivery_fee, payment_mode, total_amount FROM pos_sales WHERE invoice_no = $1 FOR UPDATE', [invoice]);
+    const s = await one(t, 'SELECT id, status, web_order_id, is_gst, gst_rate, tax_inclusive, discount_type, discount_value, delivery_fee, payment_mode, total_amount FROM pos_sales WHERE invoice_no = $1 FOR UPDATE', [invoice]);
+    const bl = d.billing ?? {}; // invoice type, GST, discount and delivery edited together with the items
+    const flags = { isGst: bl.isGst ?? s.is_gst, gstRate: bl.isGst === false ? null : (bl.gstRate !== undefined ? bl.gstRate : s.gst_rate ?? null), inclusive: bl.gstInclusive ?? s.tax_inclusive, discountType: bl.discountType ?? s.discount_type, discountValue: bl.discountValue ?? s.discount_value, deliveryFee: bl.deliveryFee ?? s.delivery_fee };
     if (!s) throw new HttpError(404, 'Invoice not found');
     if (s.status === 'voided') throw new HttpError(409, 'A voided invoice cannot be edited');
-    if (d.items?.length) {
-      // Item edit: change quantities / prices (0 removes a line). Stock follows: fewer pieces go back on the shelf, more pieces are taken off it.
+    if (d.items?.length || d.addItems?.length || d.billing) {
+      d.items ??= [];
+      // Item edit: change quantities / prices (0 removes a line), and add new lines from inventory. Stock follows: fewer pieces go back on the shelf, more pieces are taken off it.
       if (s.web_order_id) throw new HttpError(409, 'Items of a website order cannot be edited. Use Return for those.', 'web_order');
       if (await one(t, 'SELECT 1 AS x FROM pos_returns WHERE sale_id = $1 LIMIT 1', [s.id])) throw new HttpError(409, 'This bill already has returns, so its items cannot be edited', 'has_returns');
       const old = await rows(t, 'SELECT * FROM pos_sale_items WHERE sale_id = $1 ORDER BY id', [s.id]);
       const lines = [];
       for (const o of old) {
         const ch = d.items.find(x => x.id === o.id);
-        const qty = ch ? ch.quantity : o.quantity, price = ch?.unitPrice ?? o.unit_price;
-        if (qty > 0) lines.push({ o, qty, price });
+        const qty = ch ? ch.quantity : o.quantity, grossUnit = s.tax_inclusive ? Math.round((o.line_total + o.tax_amount) / o.quantity) : o.unit_price, price = ch?.unitPrice ?? grossUnit;
+        if (qty > 0) lines.push({ o, qty, price, rate: ch?.taxRate });
         const delta = o.quantity - qty; // + puts stock back, - takes more
         if (o.variant_id && delta !== 0) {
           const u = await t.query('UPDATE product_variants SET stock_quantity = stock_quantity + $1 WHERE id = $2 AND stock_quantity + $1 >= 0 RETURNING stock_quantity', [delta, o.variant_id]);
@@ -590,8 +649,19 @@ export async function editSale(db, user, invoice, d) {
           await t.query('INSERT INTO inventory_movements (variant_id, quantity_change, reason, reference_id) VALUES ($1,$2,$3,$4)', [o.variant_id, delta, 'pos_edit', invoice]);
         }
       }
+      // New lines from inventory: priced from the database (the client only names the size and quantity); stock is taken now.
+      for (const a of d.addItems ?? []) {
+        const v = await one(t, `SELECT v.id AS variant_id, v.product_id, v.sku, v.size, v.color, v.stock_quantity, COALESCE(v.price_override, p.base_price) AS price, p.name, p.tax_rate,
+            COALESCE((to_jsonb(v) ->> 'cost_override')::int, (to_jsonb(p) ->> 'cost_price')::int) AS cost
+          FROM product_variants v JOIN products p ON p.id = v.product_id WHERE v.id = $1`, [a.variantId]);
+        if (!v) throw new HttpError(404, 'That product is no longer in the inventory', 'no_variant');
+        const u = await t.query('UPDATE product_variants SET stock_quantity = stock_quantity - $1 WHERE id = $2 AND stock_quantity >= $1 RETURNING stock_quantity', [a.qty, v.variant_id]);
+        if (!u.rows.length) throw new HttpError(409, `Only ${v.stock_quantity} of ${v.name} (${v.size}) in stock`, 'insufficient_stock');
+        await t.query('INSERT INTO inventory_movements (variant_id, quantity_change, reason, reference_id) VALUES ($1,$2,$3,$4)', [v.variant_id, -a.qty, 'pos_edit', invoice]);
+        lines.push({ qty: a.qty, price: v.price, o: { product_id: v.product_id, variant_id: v.variant_id, name_snapshot: v.name, sku_snapshot: v.sku, variant_snapshot: { size: v.size, color: v.color }, tax_rate: v.tax_rate, cost_snapshot: v.cost ?? null } });
+      }
       if (!lines.length) throw new HttpError(400, 'A bill needs at least one item. Void the bill instead.', 'no_items');
-      const bill = computeBill(lines.map(l => ({ price: l.price, qty: l.qty, taxRate: Number(l.o.tax_rate) })), { isGst: s.is_gst, gstRate: s.gst_rate ?? null, discountType: s.discount_type, discountValue: s.discount_value, deliveryFee: s.delivery_fee });
+      const bill = computeBill(lines.map(l => ({ price: l.price, qty: l.qty, taxRate: Number(l.rate ?? l.o.tax_rate) })), { isGst: flags.isGst, gstRate: flags.gstRate, discountType: flags.discountType, discountValue: flags.discountValue, deliveryFee: flags.deliveryFee, inclusive: flags.inclusive });
       for (const o of old) await t.query('DELETE FROM pos_sale_items WHERE id = $1', [o.id]);
       for (const [n, l] of lines.entries()) {
         const b = bill.lines[n], o = l.o;
@@ -600,14 +670,20 @@ export async function editSale(db, user, invoice, d) {
       }
       const mode = d.payment?.mode ?? s.payment_mode;
       if (bill.total !== s.total_amount && mode === 'split' && !d.payment) throw new HttpError(400, 'The total changed. Say how the bill is paid now (cash, GPay / UPI, card or a split).', 'need_payment');
-      const pay = settle(bill.total, { mode, ...(d.payment?.split ?? {}), tendered: bill.total });
-      await t.query('UPDATE pos_sales SET subtotal = $2, discount_amount = $3, tax_amount = $4, total_amount = $5, payment_mode = $6, pay_cash = $7, pay_upi = $8, pay_card = $9, cash_tendered = $10, change_given = 0 WHERE id = $1',
-        [s.id, bill.subtotal, bill.discount, bill.tax, bill.total, mode, pay.cash, pay.upi, pay.card, pay.tendered]);
+      let sp = d.payment?.split ?? {};
+      if (mode === 'split') { // one method may be left null: it takes whatever the others do not cover
+        const keys = ['cash', 'upi', 'card'], rest = keys.filter(k => sp[k] === null);
+        if (rest.length === 1) { const others = keys.filter(k => k !== rest[0]).reduce((t, k) => t + (sp[k] || 0), 0); if (others > bill.total) throw new HttpError(400, 'The split is more than the new bill total', 'bad_split'); sp = { ...sp, [rest[0]]: bill.total - others } }
+        sp = { cash: sp.cash || 0, upi: sp.upi || 0, card: sp.card || 0 };
+      }
+      const pay = settle(bill.total, { mode, ...sp, tendered: bill.total });
+      await t.query('UPDATE pos_sales SET subtotal = $2, discount_amount = $3, tax_amount = $4, total_amount = $5, payment_mode = $6, pay_cash = $7, pay_upi = $8, pay_card = $9, cash_tendered = $10, change_given = 0, is_gst = $11, gst_rate = $12, tax_inclusive = $13, discount_type = $14, discount_value = $15, delivery_fee = $16 WHERE id = $1',
+        [s.id, bill.subtotal, bill.discount, bill.tax, bill.total, mode, pay.cash, pay.upi, pay.card, pay.tendered, flags.isGst, flags.isGst ? flags.gstRate : null, !!(flags.isGst && flags.inclusive), flags.discountType, flags.discountValue, flags.deliveryFee]);
     }
     await t.query(`UPDATE pos_sales SET customer_name = COALESCE($2, customer_name), customer_phone = COALESCE($3, customer_phone), customer_address = COALESCE($4, customer_address),
       bill_date = COALESCE($5::date, bill_date), notes = COALESCE($6, notes), edited_at = now() WHERE id = $1`,
       [s.id, d.customerName ?? null, d.customerPhone ?? null, d.customerAddress ?? null, d.billDate ?? null, d.notes ?? null]);
-    await audit(t, user.id, 'pos.sale_edit', 'pos_sales', invoice, d.items?.length ? { items: true } : {});
+    await audit(t, user.id, 'pos.sale_edit', 'pos_sales', invoice, d.items?.length || d.addItems?.length || d.billing ? { items: true, added: d.addItems?.length || 0, billing: !!d.billing } : {});
   });
   return getSale(db, invoice);
 }

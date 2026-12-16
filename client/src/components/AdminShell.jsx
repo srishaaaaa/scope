@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { installInstantSelect } from '../lib/instantSelect';
 import { Link, NavLink, Navigate, useLocation } from 'react-router-dom';
 import { useStaffAccess } from '../lib/staffAccess';
@@ -56,6 +57,13 @@ const ICONS = {
 };
 export const Icon = ({ n, size = 18 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[n]}</svg>;
 
+// Controls a page shows on the right of its title row (e.g. Refresh, period + Export).
+export function TitleActions({ children }) {
+  const [el, setEl] = useState(null);
+  useEffect(() => { setEl(document.querySelector('.dpos-titlebar')) }, []);
+  return el ? createPortal(<div className="dpos-head-r tslot">{children}</div>, el) : null;
+}
+
 // [path, label, icon, managerOnly]
 export const NAV = [
   { group: 'Online store', items: [['/admin/orders', 'Online orders', 'orders', true]] },
@@ -64,7 +72,7 @@ export const NAV = [
     ['/admin/billing/inventory', 'Inventory', 'box', true], ['/admin/billing/customers', 'Customers', 'user'], ['/admin/billing/coupons', 'Coupons', 'tag', true],
     ['/admin/billing/birthdays', 'Date of Birth', 'cake', true], ['/admin/billing/expenses', 'Expenses', 'wallet', true]] },
   { group: 'Website', items: [
-    ['/admin/reviews', 'Reviews', 'star', true], ['/admin/categories', 'Categories', 'tag', true], ['/admin/trending', 'Trending', 'star', true], ['/admin/reels', 'Reels & Gallery', 'film', true], ['/admin/enquiries', 'Enquiries', 'mail', true],
+    ['/admin/reviews', 'Reviews', 'star', true], ['/admin/categories', 'Categories', 'tag', true], ['/admin/trending', 'Trending', 'star', true], ['/admin/reels', 'Reels & Gallery', 'film', true], ['/admin/enquiries', 'Enquiries', 'mail', true], ['/admin/subscribers', 'Subscribers', 'mail', true],
     ['/admin/users', 'Users', 'users', true], ['/admin/delivery', 'Delivery', 'truck', true], ['/admin/sample', 'Sample data', 'flask', true]] },
   { group: 'Settings', items: [['/admin/billing/settings', 'Settings', 'gear', true]] },
 ];
@@ -72,6 +80,8 @@ export const NAV = [
 // Every admin page draws its own sidebar, so its scroll position is kept here: opening a panel near the bottom
 // no longer jumps the sidebar back to the top.
 const sideScroll = { top: 0, left: 0 };
+// Hide the menu to give the page the full screen; remembered on this device.
+const readHidden = () => { try { return localStorage.getItem('dhanya.sideHidden') === '1' } catch { return false } };
 
 export default function AdminShell({ title, sub, actions, children }) {
   const side = useRef();
@@ -91,19 +101,27 @@ export default function AdminShell({ title, sub, actions, children }) {
     const f = e => { const t = e.target; if (t?.tagName === 'INPUT' && /^(decimal|numeric)$/.test(t.inputMode || '') && t.value) setTimeout(() => { try { t.select() } catch { /* not selectable */ } }, 0) };
     document.addEventListener('focusin', f); return () => document.removeEventListener('focusin', f);
   }, []);
-  const { user, site } = useApp();
-  const nm = 'SCOPE 13'; // admin chrome always carries the brand name, whatever the stored store name is
+  const { user, site, signOut } = useApp();
+  const nm = 'SCOPE 13'; // admin chrome always carries the brand name
+  const brand = nm; // the same shop name in the top bar and the footer
   const manager = !!user && ['owner', 'admin'].includes(user.role);
   const pages = useStaffAccess(user); const { pathname } = useLocation();
   const allNav = NAV.flatMap(g => g.items.map(i => i[0]));
   const here = pages && allNav.filter(p => pathname === p || pathname.startsWith(p + '/')).sort((a, b) => b.length - a.length)[0];
-  if (pages && here && !pages.includes(here)) return <Navigate to={pages.find(p => allNav.includes(p)) || '/'} replace />;
   const initial = (user?.name || user?.email || 'A').trim()[0].toUpperCase();
+  const [hidden, setHidden] = useState(readHidden);
+  const [drawer, setDrawer] = useState(false); // phones: the menu slides in from the left
+  useEffect(() => { setDrawer(false) }, [pathname]);
+  useEffect(() => { if (!drawer) return; const k = e => e.key === 'Escape' && setDrawer(false); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [drawer]);
+  const toggleSide = () => setHidden(h => { const n = !h; try { localStorage.setItem('dhanya.sideHidden', n ? '1' : '0') } catch { /* storage unavailable */ } return n });
+  if (pages && here && !pages.includes(here)) return <Navigate to={pages.find(p => allNav.includes(p)) || '/'} replace />;
   return (
-    <div className="dpos">
+    <div className={`dpos ${hidden ? 'side-off' : ''} ${drawer ? 'drawer-on' : ''}`}>
+      {drawer && <div className="dpos-shade" onClick={() => setDrawer(false)} aria-hidden="true" />}
       <GlobalScanListener />
       <nav className="dpos-side" aria-label="Admin sections" ref={side} onScroll={e => { sideScroll.top = e.currentTarget.scrollTop; sideScroll.left = e.currentTarget.scrollLeft }}>
-        <Link to="/admin/billing" className="dpos-brand" aria-label={nm}><span className="wm-text"><b>{nm.split(' ')[0]}</b><i>{nm.split(' ').slice(1).join(' ') }</i></span><i className="dpos-role">{user?.role === 'inventory' ? 'STOCK' : manager ? 'ADMIN' : 'CASHIER'}</i></Link>
+        <button type="button" className="dpos-side-x" title="Close menu" aria-label="Close menu" onClick={() => (drawer ? setDrawer(false) : toggleSide())}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+        <Link to="/admin/billing" className="dpos-brand" aria-label={nm}><span className="wm-text"><b>{nm.split(' ')[0]}</b><i>{nm.split(' ').slice(1).join(' ') }</i></span><i className="dpos-role">{manager ? 'ADMIN' : 'STAFF'}</i></Link>
         {NAV.map(g => {
           const items = g.roles && !g.roles.includes(user?.role) ? [] : g.items.filter(i => pages ? pages.includes(i[0]) : (!i[3] || manager));
           return items.length ? (
@@ -112,13 +130,19 @@ export default function AdminShell({ title, sub, actions, children }) {
               {items.map(([to, label, icon]) => <NavLink key={to} to={to} end className={({ isActive }) => `dpos-nav ${isActive ? 'on' : ''}`}><Icon n={icon} />{label}</NavLink>)}
             </div>) : null;
         })}
+        <div className="dpos-sfoot">
+          <Link to="/" className="dpos-logout dpos-store">← View Store</Link>
+          <button type="button" className="dpos-logout" onClick={signOut}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>Log out</button>
+          <div className="dpos-access"><span>{initial}</span><b>{manager ? 'Admin Access' : 'Staff Access'}</b></div>
+        </div>
       </nav>
       <main className="dpos-main" id="main">
-        <div className="dpos-head"><div><h1>{title}</h1>{sub && <p className="sub">{sub}</p>}</div>
-          <div className="dpos-head-r">{actions}<Link to="/" className="dpos-view">← View Store</Link><span className="dpos-av" title={user?.email} aria-label={`Signed in as ${user?.email || ''}`}>{initial}</span></div></div>
+        <div className="dpos-top"><button type="button" className="dpos-burger" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>{hidden && <button type="button" className="dpos-side-open" title="Open menu" aria-label="Open menu" onClick={toggleSide}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>}<b className="dpos-top-name">{brand}</b></div>
+        <div className="dpos-head dpos-titlebar"><div><h1>{title}</h1>{sub && <p className="sub">{sub}</p>}</div>
+          {actions && <div className="dpos-head-r">{actions}</div>}<div className="dpos-top-r"><Link to="/" className="dpos-view">← View Store</Link><span className="dpos-av" title={user?.email} aria-label={`Signed in as ${user?.email || ''}`}>{initial}</span></div></div>
         {children}
         <footer className="dpos-foot">
-          <span>© {new Date().getFullYear()} ALL RIGHTS RESERVED. {nm.toUpperCase()}.</span>
+          <span>© {new Date().getFullYear()} ALL RIGHTS RESERVED. {brand}.</span>
           <span>POWERED BY <b>CENEXA SYSTEMS</b> ©{new Date().getFullYear()}</span>
           <em>• Contemporary Menswear</em>
         </footer>

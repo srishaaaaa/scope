@@ -1,24 +1,22 @@
-import { DEFAULT_LOGO } from '../components/Wordmark';
-import { media as brandMedia } from '../config/content';
 import { useEffect, useState } from 'react';
 import TrendingBoard from '../components/TrendingBoard';
 import ExportCsv from '../components/ExportCsv';
 import { Link, Navigate } from 'react-router-dom';
-import { api, uploadImage } from '../lib/api';
+import { RATIO, api, uploadImage } from '../lib/api';
 import { useApp } from '../context/App';
-import AdminShell from '../components/AdminShell';
-import { Drop } from '../components/ProductPhotos';
-import ImageAdjust from '../components/ImageAdjust';
+import AdminShell, { TitleActions } from '../components/AdminShell';
+import { Drop, FocusImage } from '../components/ProductPhotos';
 import { TEXT_DEFAULTS } from '../lib/siteText';
 import { Chips, PeriodFilter, inPeriod, usePeriod } from '../components/PeriodFilter';
 import StaffOnly from '../components/StaffOnly';
+import { shortMessage, useShop } from '../lib/waMessage';
 
 // Guards admin screens: signed in AND staff. (The API enforces the role too; this only avoids a dead page.)
 function useStaff() {
   const { user, authReady } = useApp();
   if (!authReady) return 'loading';
   if (!user) return 'login';
-  return ['owner', 'admin'].includes(user.role) ? 'ok' : 'denied';
+  return ['owner', 'admin', 'cashier', 'inventory'].includes(user.role) ? 'ok' : 'denied';
 }
 function Gate({ state, children }) {
   if (state === 'loading') return <div className="page-pad"><p className="muted">Loading…</p></div>;
@@ -27,20 +25,18 @@ function Gate({ state, children }) {
   return children;
 }
 
-// One single-image slot (logo / hero model / story photo): preview, upload, reset.
-function Slot({ title, hint, value, fallback, onUpload, onReset, accept, busy, pos, onPos, aspect = 4 / 3, fit = 'cover' }) {
+// One single-image slot (hero model / story photo): preview, upload, reset.
+function Slot({ title, hint, value, fallback, onUpload, onReset, alt, onAlt, accept, busy, pos, onPos }) {
+  const pt = pos ? pos.split('% ').map(v => parseInt(v, 10)) : null;
   return (
-    <section className="adm-card sf-card">
-      <header><h2 className="serif adm-h2">{title}</h2><p className="muted small">{hint}</p></header>
-      <div className={`sf-stage ${fit}`}>
-        {(value || fallback)
-          ? (onPos ? <ImageAdjust src={value || fallback} pos={pos} aspect={aspect} fit={fit} busy={busy} onChange={onPos} /> : <div className="adm-prev"><img src={value || fallback} alt="" /></div>)
-          : <div className="adm-prev"><span className="muted">No photo added yet</span></div>}
-      </div>
-      <div className="sf-foot">
-        <Drop onFiles={fs => fs[0] && onUpload(fs[0])} multiple={false} accept={accept} busy={busy} label={value ? 'Your photo is in use' : 'Built-in image in use'} />
-        {value && <button className="link-u small" onClick={onReset}>Reset to the built-in image</button>}
-      </div>
+    <section className="adm-card">
+      <h2 className="serif adm-h2">{title}</h2>
+      <p className="muted small">{hint}</p>
+      <div className="adm-prev">{(value || fallback) ? (onPos ? <FocusImage src={value || fallback} alt="" x={pt?.[0]} y={pt?.[1]} box={4 / 3} onPick={(x, y) => onPos(`${x}% ${y}%`)} /> : <img src={value || fallback} alt="" />) : <span className="muted small">Blank — nothing added yet</span>}</div>
+      {onPos && (value || fallback) && <p className="muted small">Click the photo on the part that must stay visible (usually her face).{pos && <> <button className="link-u small" onClick={() => onPos(null)}>Reset focus</button></>}</p>}
+      <Drop onFiles={fs => fs[0] && onUpload(fs[0])} multiple={false} accept={accept} busy={busy} label={value ? 'Custom image in use' : 'Using the built-in image'} />
+      <label className="field"><span>Describe the image (for screen readers)</span><input value={alt} onChange={e => onAlt(e.target.value)} /></label>
+      {value && <button className="link-u small" onClick={onReset}>Reset to the built-in image</button>}
     </section>
   );
 }
@@ -72,7 +68,7 @@ function HomePicks({ onSaved, toast, only }) {
       {!only && <h2 className="serif adm-h2">Homepage picks</h2>}
       {err && <p role="alert" className="err">{err}</p>}
       <h3 className="adm-h3">Trending collections ({trend.length} of 4)</h3>
-      <p className="muted small">The pieces shown in “Trending collections” on the homepage, in this order. The first piece is also the “Featured” card on the home page’s first screen.</p>
+      <p className="muted small">The pieces shown in “Trending collections” on the homepage, in this order.</p>
       {auto && <p className="adm-note">Nothing is saved here yet, so the homepage is showing your <b>featured</b> pieces, listed below. Change them if you like, then press Save to keep this list.</p>}
       <ol className="adm-picks">{trend.map((s, i) => row(<span className="adm-pick-n">{pics[s] && <img src={pics[s]} alt="" width="40" height="50" />}{names[s] || s}</span>, i, trend, setTrend))}</ol>
       {trend.length < 4 && <>
@@ -121,69 +117,29 @@ export function AdminTrending() {
   );
 }
 
-export function AdminStorefront() {
-  const state = useStaff();
-  const { site, loadSite, loadCatalog, toast } = useApp();
-  const [b, setB] = useState(null); const [cats, setCats] = useState([]); const [cols, setCols] = useState([]);
-  const [posts, setPosts] = useState([]); const [busy, setBusy] = useState(''); const [err, setErr] = useState();
-
-  useEffect(() => { if (state === 'ok' && site.branding) { setB({ logo: null, logoAlt: '', heroCutout: null, heroDepth: null, heroAlt: '', storyImage: null, storyAlt: '', heroModel: null, heroLooks: [], textileImage: null, editorialImage: null, textileAlt: '', editorialAlt: '', ...site.branding, logoAlt: site.branding.logoAlt || '', heroAlt: site.branding.heroAlt || '', storyAlt: site.branding.storyAlt || '', textileAlt: site.branding.textileAlt || '', editorialAlt: site.branding.editorialAlt || '' }); setPosts(site.social?.instagram?.posts || []) } }, [state, site.branding, site.social]);
-  useEffect(() => { if (state !== 'ok') return; api('/admin/categories').then(setCats).catch(() => {}); api('/admin/collections').then(setCols).catch(() => {}) }, [state]);
-
+// Category cover photos (shown on the website). Lives on the Categories page.
+export function CategoryCovers() {
+  const { loadSite, loadCatalog, toast } = useApp();
+  const [cats, setCats] = useState([]); const [cols, setCols] = useState([]); const [busy, setBusy] = useState(''); const [err, setErr] = useState();
+  useEffect(() => { api('/admin/categories').then(setCats).catch(() => {}); api('/admin/collections').then(setCols).catch(() => {}) }, []);
   const refresh = () => { loadSite(); loadCatalog() };
   const run = async (key, fn, ok) => { setBusy(key); setErr(); try { await fn(); toast(ok); refresh() } catch (e) { setErr(e.message) } finally { setBusy('') } };
-  const saveBranding = next => api('/admin/settings/branding', { method: 'PUT', body: { ...next, logoAlt: next.logoAlt || null, heroAlt: next.heroAlt || null, storyAlt: next.storyAlt || null, textileAlt: next.textileAlt || null, editorialAlt: next.editorialAlt || null } });
-  const setCover = (kind, id) => async file => run(`${kind}${id}`, async () => { const up = await uploadImage(file); await api(`/admin/${kind}/${id}/image`, { method: 'PUT', body: { url: up.url } }); (kind === 'categories' ? setCats : setCols)(l => l.map(x => x.id === id ? { ...x, image: up.url } : x)) }, 'Cover updated.');
+  const setCover = (kind, id) => async file => run(`${kind}${id}`, async () => { const up = await uploadImage(file, RATIO.cover); await api(`/admin/${kind}/${id}/image`, { method: 'PUT', body: { url: up.url } }); (kind === 'categories' ? setCats : setCols)(l => l.map(x => x.id === id ? { ...x, image: up.url } : x)) }, 'Cover updated.');
   const saveCoverFocus = (kind, id, pos) => run(`${kind}${id}`, async () => { await api(`/admin/${kind}/${id}/focus`, { method: 'PUT', body: { pos } }); (kind === 'categories' ? setCats : setCols)(l => l.map(x => x.id === id ? { ...x, pos } : x)) }, pos ? 'Position saved.' : 'Position reset.');
   const clearCover = (kind, id) => run(`${kind}${id}`, async () => { await api(`/admin/${kind}/${id}/image`, { method: 'PUT', body: { url: null } }); (kind === 'categories' ? setCats : setCols)(l => l.map(x => x.id === id ? { ...x, image: null } : x)) }, 'Cover removed.');
-  const savePosts = next => run('ig', async () => {
-    const s = await api('/store'); const ig = s.social.instagram;
-    await api('/admin/settings/social', { method: 'PUT', body: { ...s.social, instagram: { ...ig, posts: next } } }); setPosts(next);
-  }, 'Instagram photos saved.');
-
   return (
-    <Gate state={state}>
-      <AdminShell title="Storefront images">
-      <div className="adm adm-sf">
-        {err && <p role="alert" className="err">{err}</p>}
-        {b && (
-          <div className="adm-slots">
-            <Slot title="Logo" accept="image/png,image/webp,image/jpeg" busy={busy === 'logo'} value={b.logo} fallback={DEFAULT_LOGO} 
-              hint="Used in the footer and on bills. A square or portrait image works best."
-              onUpload={f => run('logo', async () => { const up = await uploadImage(f); const next = { ...b, logo: up.url }; await saveBranding(next); setB(next) }, 'Logo updated.')}
-              onReset={() => run('logo', async () => { const next = { ...b, logo: null, logoAlt: '' }; await saveBranding(next); setB(next) }, 'Logo removed. The text wordmark is back.')} />
-            <Slot title="Hero model photo" aspect={3 / 4} fit="contain" accept="image/png,image/webp,image/jpeg" busy={busy === 'hero'} value={b.heroModel} fallback={brandMedia.heroCutout} pos={b.heroModelPos} onPos={v => run('hero', async () => { const next = { ...b, heroModelPos: v }; await saveBranding(next); setB(next) }, 'Focus saved.')} 
-              hint="Home page, first screen. Use a full-length photo with the background removed (PNG or WebP)."
-              onUpload={f => run('hero', async () => { const up = await uploadImage(f); const next = { ...b, heroModel: up.url }; await saveBranding(next); setB(next) }, 'Hero model updated.')}
-              onReset={() => run('hero', async () => { const next = { ...b, heroModel: null, heroAlt: '' }; await saveBranding(next); setB(next) }, 'Hero model removed.')} />
-            <Slot title="Our Story photo" aspect={4 / 3} accept="image/jpeg,image/png,image/webp" busy={busy === 'story'} value={b.storyImage} fallback="" pos={b.storyPos} onPos={v => run('story', async () => { const next = { ...b, storyPos: v }; await saveBranding(next); setB(next) }, 'Position saved.')} 
-              hint="Our Story section and the About page. A landscape or square photo works best."
-              onUpload={f => run('story', async () => { const up = await uploadImage(f); const next = { ...b, storyImage: up.url }; await saveBranding(next); setB(next) }, 'Story photo updated.')}
-              onReset={() => run('story', async () => { const next = { ...b, storyImage: null, storyAlt: '' }; await saveBranding(next); setB(next) }, 'Story photo reset.')} />
-            <section className="adm-block sf-outfits">
-              <h3 className="serif adm-h2">More hero photos</h3>
-              <p className="muted small">Optional: add up to 5 more cut-out photos and the home page cycles through them after the hero model photo.</p>
-              {(b.heroLooks || []).length > 0 && <ul className="adm-covers">{(b.heroLooks || []).map((u, i) => (
-                <li key={u + i}>
-                  <div className="adm-cover"><img src={u} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /></div>
-                  <b>Outfit {i + 2}</b>
-                  <div className="adm-act"><button className="btn dark pill" disabled={busy === 'look'} onClick={() => run('look', async () => { const next = { ...b, heroLooks: b.heroLooks.filter((_, j) => j !== i) }; await saveBranding(next); setB(next) }, 'Outfit removed.')}>REMOVE</button></div>
-                </li>))}
-              </ul>}
-              {(b.heroLooks || []).length < 5 && <label className="btn dark pill adm-file">{busy === 'look' ? '…' : 'ADD OUTFIT PHOTO'}<input type="file" hidden accept="image/png,image/webp,image/jpeg" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) run('look', async () => { const up = await uploadImage(f); const next = { ...b, heroLooks: [...(b.heroLooks || []), up.url] }; await saveBranding(next); setB(next) }, 'Outfit added.') }} /></label>}
-            </section>
-          </div>
-        )}
-
-        {[['Category covers', 'categories', cats], ['More category covers', 'collections', cols]].map(([title, kind, rows]) => (
+    <>
+      {err && <p role="alert" className="err">{err}</p>}
+        {[['Category covers', 'categories', cats]].map(([title, kind, rows]) => (
           <section key={kind} className="adm-block">
             <h2 className="serif adm-h2">{title}</h2>
-            <p className="muted small">Upload a cover for each category. Click the photo to choose the part that stays in view and use Zoom to crop in. The home page cards use exactly this framing.</p>
+            <p className="muted small">Click a photo on the part that must stay visible (a face, the zari border). The website frames the photo around that point.</p>
             <ul className="adm-covers">{rows.map(c => (
               <li key={c.id}>
-                <div className="adm-cover">{(c.image || c.fallback) ? <ImageAdjust src={c.image || c.fallback} pos={c.pos} aspect={3 / 4} onChange={v => saveCoverFocus(kind, c.id, v)} /> : <span className="muted">Generated placeholder</span>}</div>
+                <div className="adm-cover">{(c.image || c.fallback) ? <FocusImage src={c.image || c.fallback} alt="" x={c.pos ? parseInt(c.pos, 10) : null} y={c.pos ? parseInt(c.pos.split('% ')[1], 10) : null} onPick={(x, y) => saveCoverFocus(kind, c.id, `${x}% ${y}%`)} /> : <i>Generated placeholder</i>}</div>
                 <b>{c.name}</b>
                 {!c.image && c.fallback && <span className="muted small">Showing a product photo</span>}
+                {c.pos && <button className="link-u small" onClick={() => saveCoverFocus(kind, c.id, null)}>Reset position</button>}
                 <div className="adm-act">
                   <label className="btn dark pill adm-file">{busy === `${kind}${c.id}` ? '…' : c.image ? 'REPLACE' : 'UPLOAD'}<input type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={e => { const f = e.target.files[0]; e.target.value = ''; f && setCover(kind, c.id)(f) }} /></label>
                   {c.image && <button className="danger" onClick={() => clearCover(kind, c.id)}>Remove</button>}
@@ -191,11 +147,30 @@ export function AdminStorefront() {
               </li>))}</ul>
           </section>
         ))}
+    </>
+  );
+}
 
-        <HomePicks onSaved={refresh} toast={toast} />
-
-        <section className="adm-block"><h2 className="serif adm-h2">Reels &amp; photo gallery</h2>
-          <p className="muted small">Up to 6 reels (videos) and 6 photos for “Inside SCOPE 13” now have their own page. <Link className="link-u" to="/admin/reels">Open Reels &amp; Gallery →</Link></p></section>
+export function AdminSubscribers() {
+  const state = useStaff();
+  const [rows, setRows] = useState(null); const [err, setErr] = useState(); const [q, setQ] = useState('');
+  useEffect(() => { if (state === 'ok') api('/admin/subscribers').then(setRows).catch(e => setErr(e.message)) }, [state]);
+  const remove = async s => { if (!confirm(`Remove ${s.email} from the list?`)) return; try { await api('/admin/subscribers/' + s.id, { method: 'DELETE' }); setRows(r => r.filter(x => x.id !== s.id)) } catch (e) { setErr(e.message) } };
+  const day = d => new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  const shown = (rows || []).filter(s => s.email.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <Gate state={state}>
+      <AdminShell title="Subscribers" sub="Emails left in the website footer. Export them to send your newsletter, and remove anyone who asks to stop.">
+      <div className="adm">
+        {err && <p role="alert" className="err">{err}</p>}
+        <TitleActions><ExportCsv name="subscribers" header={['Email', 'Subscribed on']} rows={shown.map(s => [s.email, String(s.consented_at).slice(0, 10)])} /></TitleActions>
+        <section className="dpos-card sub-card">
+          <div className="sub-top"><b>{rows ? `${rows.length} ${rows.length === 1 ? 'subscriber' : 'subscribers'}` : 'Loading…'}</b><input className="sub-q" value={q} onChange={e => setQ(e.target.value)} placeholder="Search email…" aria-label="Search email" /></div>
+          {rows && !shown.length ? <p className="muted sub-none">{rows.length ? 'No email matches.' : 'Nobody has subscribed yet.'}</p> : shown.length > 0 && (
+            <div className="dpos-tw"><table><thead><tr><th>Email</th><th>Subscribed on</th><th className="r">Remove</th></tr></thead>
+              <tbody>{shown.map(s => <tr key={s.id}><td><a href={'mailto:' + s.email}><b>{s.email}</b></a></td><td>{day(s.consented_at)}</td>
+                <td className="r"><span className="dpos-rowact"><button type="button" className="ra del" title="Remove" aria-label={`Remove ${s.email}`} onClick={() => remove(s)}>✕</button></span></td></tr>)}</tbody></table></div>)}
+        </section>
       </div>
       </AdminShell>
     </Gate>
@@ -203,6 +178,7 @@ export function AdminStorefront() {
 }
 
 export function AdminEnquiries() {
+  const shop = useShop();
   const state = useStaff();
   const [rows, setRows] = useState(null); const [err, setErr] = useState(); const [per, setPer] = usePeriod('all'); const [st, setSt] = useState('all');
   useEffect(() => { if (state === 'ok') api('/admin/enquiries').then(setRows).catch(e => setErr(e.message)) }, [state]);
@@ -210,22 +186,29 @@ export function AdminEnquiries() {
   const setStatus = async (id, status) => { try { await api('/admin/enquiries/' + id, { method: 'PATCH', body: { status } }); setRows(r => r.map(x => x.id === id ? { ...x, status } : x)) } catch (e) { setErr(e.message) } };
   return (
     <Gate state={state}>
-      <AdminShell title="Enquiries">
+      <AdminShell title="Enquiries" sub="Enquiries sent from the website. Call or WhatsApp the customer, then mark the enquiry as contacted or closed.">
       <div className="adm">
-        <p className="muted adm-help">Enquiries sent from the website. Call or WhatsApp the customer, then mark the enquiry as contacted or closed.</p>
         {err && <p role="alert" className="err">{err}</p>}
         {!rows && !err && <p className="muted">Loading…</p>}
-        <div className="dpos-bar-tools"><Chips label="Status" value={st} onChange={setSt} options={[['all', 'All'], ['new', 'New'], ['contacted', 'Contacted'], ['closed', 'Closed']]} /><PeriodFilter value={per} onChange={setPer} /><ExportCsv name="enquiries" header={['Name', 'Type', 'Phone', 'Email', 'Business', 'Interested in', 'Quantity', 'Message', 'Status', 'Date']} rows={(rows || []).filter(e => inPeriod(e.created_at, per) && (st === 'all' || e.status === st)).map(e => [e.name, e.kind, e.phone || '', e.email || '', e.business || '', e.interest || '', e.quantity || '', e.message || '', e.status, e.created_at ? String(e.created_at).slice(0, 10) : ''])} /></div>
+        <TitleActions><ExportCsv name="enquiries" header={['Name', 'Type', 'Phone', 'Email', 'Business', 'Interested in', 'Quantity', 'Message', 'Status', 'Date']} rows={(rows || []).filter(e => inPeriod(e.created_at, per) && (st === 'all' || e.status === st)).map(e => [e.name, e.kind, e.phone || '', e.email || '', e.business || '', e.interest || '', e.quantity || '', e.message || '', e.status, e.created_at ? String(e.created_at).slice(0, 10) : ''])} /></TitleActions>
+        <div className="dpos-bar-tools"><Chips label="Status" value={st} onChange={setSt} options={[['all', 'All'], ['new', 'New'], ['contacted', 'Contacted'], ['closed', 'Closed']]} /><PeriodFilter value={per} onChange={setPer} /></div>
         {rows && !rows.some(e => inPeriod(e.created_at, per) && (st === 'all' || e.status === st)) && <p className="muted">No enquiries here.</p>}
-        <ul className="adm-enq">{rows?.filter(e => inPeriod(e.created_at, per) && (st === 'all' || e.status === st)).map(e => (
-          <li key={e.id} className={e.status}>
-            <div className="adm-enq-top"><b>{e.name}</b><span className={`adm-badge ${e.status === 'new' ? 'warn' : ''}`}>{e.kind}</span>{e.is_sample && <span className="adm-sample">sample</span>}<em>{new Date(e.created_at).toLocaleString('en-IN')}</em></div>
-            {e.business && <p><b>Business:</b> {e.business}</p>}
-            <p><b>Phone:</b> <a className="link-u" href={'tel:' + e.phone.replace(/[^+\d]/g, '')}>{e.phone}</a>{e.email && <> · <a className="link-u" href={'mailto:' + e.email}>{e.email}</a></>}</p>
-            {e.interest && <p><b>Interested in:</b> {e.interest}</p>}{e.quantity && <p><b>Quantity:</b> {e.quantity}</p>}{e.message && <p>{e.message}</p>}
-            <select value={e.status} aria-label={`Status for enquiry from ${e.name}`} onChange={ev => setStatus(e.id, ev.target.value)}>{['new', 'contacted', 'closed'].map(v => <option key={v}>{v}</option>)}</select>
-            <button className="adm-del" onClick={() => remove(e)}>Delete</button>
-          </li>))}</ul>
+        {rows?.some(e => inPeriod(e.created_at, per) && (st === 'all' || e.status === st)) && <section className="dpos-card eq-card"><div className="dpos-tw"><table className="eq-tbl">
+          <thead><tr><th>Name</th><th>Type</th><th>Contact</th><th>Interested in</th><th>Message</th><th>Status</th><th className="r">Actions</th></tr></thead>
+          <tbody>{rows?.filter(e => inPeriod(e.created_at, per) && (st === 'all' || e.status === st)).map(e => (
+            <tr key={e.id}>
+              <td><b>{e.name}</b>{e.is_sample && <span className="eq2-sample">sample</span>}<small className="eqt-sub">{new Date(e.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</small></td>
+              <td><span className={`eq2-kind ${e.kind}`}>{e.kind}</span></td>
+              <td><a href={'tel:' + e.phone.replace(/[^+\d]/g, '')}>{e.phone}</a>{e.email && <small className="eqt-sub"><a href={'mailto:' + e.email}>{e.email}</a></small>}</td>
+              <td className="eqt-int"><b>{e.interest || '—'}</b>{(e.business || e.quantity) && <small className="eqt-sub">{[e.business, e.quantity && `Qty ${e.quantity}`].filter(Boolean).join(' · ')}</small>}</td>
+              <td className="eqt-msg" title={e.message || ''}><span>{e.message || '—'}</span></td>
+              <td><select className={`eq2-st ${e.status}`} value={e.status} aria-label={`Status for enquiry from ${e.name}`} onChange={ev => setStatus(e.id, ev.target.value)}>{[['new', 'New'], ['contacted', 'Contacted'], ['closed', 'Closed']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></td>
+              <td className="r"><span className="dpos-rowact">
+                <a className="ra wa" title="WhatsApp" aria-label={`WhatsApp ${e.name}`} href={`https://api.whatsapp.com/send?phone=${(() => { const d = e.phone.replace(/\D/g, '').slice(-10); return d.length === 10 ? '91' + d : d })()}&text=${encodeURIComponent(shortMessage(shop, e.name, [`Thank you for your enquiry${e.interest ? ` about *${e.interest}*` : ''} 😊`, `${e.kind === 'wholesale' ? '📦 We will share our wholesale catalogue and prices' : '🛍️ We will share the details and pictures'} with you here.`, ...(e.quantity ? [`🔢 *Quantity:* ${e.quantity}`] : []), '', '💬 Reply to this message any time with your questions.']))}`} target="_blank" rel="noopener noreferrer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-11.9 7L4 20l1.1-4A8 8 0 1 1 20 12Z" /></svg></a>
+                <a className="ra eye" title="Call" aria-label={`Call ${e.name}`} href={'tel:' + e.phone.replace(/[^+\d]/g, '')}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg></a>
+                <button type="button" className="ra del" title="Delete" aria-label={`Delete enquiry from ${e.name}`} onClick={() => remove(e)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 3h4M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg></button>
+              </span></td>
+            </tr>))}</tbody></table></div></section>}
       </div>
       </AdminShell>
     </Gate>
@@ -271,7 +254,6 @@ export function AdminSample() {
 
 // Admin → Site text: the wording of the website's sections and policy pages. An empty box uses the built-in wording (shown greyed as the placeholder).
 const TEXT_GROUPS = [
-  ['Home page · first screen', [['heroBadgeText', 'Rotating badge text (about 40 characters, ends with a · )'], ['heroBadgeLink', 'Badge link (a page such as /shop or /collections/new-arrivals)'], ['heroIndexTitle', 'Category list heading']]],
   ['Shop Story', [['storyTitle', 'Title'], ['story', 'Story (one paragraph per box)', 'paras']]],
   ['Trending collections', [['trendingEyebrow', 'Small label'], ['trendingTitle', 'Title'], ['trendingSub', 'Line under the title']]],
   ['Choose your world', [['worldEyebrow', 'Small label'], ['worldTitle', 'Title']]],

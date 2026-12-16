@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { AppProvider } from './context/App';
 import App from './App';
 import ErrorBoundary, { reloadOnce } from './components/ErrorBoundary';
+import { installFitDocs } from './lib/fitDocs';
 import './styles.css';
 import './home.css';
 import './boutique.css';
@@ -21,6 +22,7 @@ import './barcode.css';
 import './scope13-header.css';
 import './scope13-fixes.css';
 import './admin-brand.css';
+installFitDocs();
 
 addEventListener('vite:preloadError', e => { if (reloadOnce()) e.preventDefault() }); // a page chunk missing after a release: reload once
 

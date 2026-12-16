@@ -39,20 +39,26 @@ export function mediaPublic({ db }) {
     const id = z.coerce.number().int().positive().parse(req.params.id);
     const etag = `"m${id}"`;
     if (req.get('if-none-match') === etag) return res.status(304).end();
-    const f = await one(db, 'SELECT data, mime FROM media_files WHERE id = $1', [id]);
-    if (!f) throw new HttpError(404, 'Image not found');
-    const total = f.data.length;
-    const base = { 'Content-Type': f.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, immutable', ETag: etag, 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin' };
+    // Only the bytes asked for are read from the database (a video plays in many small range requests), and the
+    // CDN keeps every file (they never change), so each file normally leaves the database once.
+    const meta = await one(db, 'SELECT mime, octet_length(data) AS total FROM media_files WHERE id = $1', [id]);
+    if (!meta) throw new HttpError(404, 'Image not found');
+    const total = Number(meta.total);
+    const base = { 'Content-Type': meta.mime, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, s-maxage=31536000, immutable', 'CDN-Cache-Control': 'public, max-age=31536000, immutable', ETag: etag, 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin' };
+    const slice = async (s, n) => (await one(db, 'SELECT substring(data FROM $2 FOR $3) AS part FROM media_files WHERE id = $1', [id, s + 1, n])).part;
     const rg = /^bytes=(\d*)-(\d*)$/.exec(req.get('range') || '');
     if (rg && (rg[1] || rg[2])) {
       let s = rg[1] === '' ? total - Number(rg[2]) : Number(rg[1]), e = rg[1] === '' || rg[2] === '' ? total - 1 : Math.min(Number(rg[2]), total - 1);
       s = Math.max(0, s);
       if (s > e || s >= total) { res.statusCode = 416; res.setHeader('Content-Range', `bytes */${total}`); return res.end() }
-      res.statusCode = 206; for (const [k, v] of Object.entries({ ...base, 'Content-Range': `bytes ${s}-${e}/${total}`, 'Content-Length': e - s + 1 })) res.setHeader(k, v);
-      return res.end(f.data.subarray(s, e + 1));
+      e = Math.min(e, s + 4 * 1024 * 1024 - 1); // at most 4 MB per answer; the player asks for the rest
+      const part = await slice(s, e - s + 1);
+      res.statusCode = 206; for (const [k, v] of Object.entries({ ...base, 'Content-Range': `bytes ${s}-${e}/${total}`, 'Content-Length': part.length })) res.setHeader(k, v);
+      return res.end(part);
     }
-    res.statusCode = 200; for (const [k, v] of Object.entries({ ...base, 'Content-Length': total })) res.setHeader(k, v);
-    res.end(f.data);
+    const data = await slice(0, total);
+    res.statusCode = 200; for (const [k, v] of Object.entries({ ...base, 'Content-Length': data.length })) res.setHeader(k, v);
+    res.end(data);
   }));
   return r;
 }
@@ -60,10 +66,10 @@ export function mediaPublic({ db }) {
 export function mediaAdmin({ db, auth }) {
   const r = Router();
   const staff = auth.role('owner', 'admin');
-  const photos = pageGuard(db, auth, ['/admin/billing/inventory', '/admin/storefront']); // product photos: whoever manages products
+  const photos = pageGuard(db, auth, ['/admin/billing/inventory']); // product photos: whoever manages products
 
   // Anyone who manages photos somewhere (storefront, reels, products, categories, designs) can upload.
-  r.post('/media', pageGuard(db, auth, ['/admin/storefront', '/admin/reels', '/admin/billing/inventory', '/admin/categories', '/admin/stitching/designs']), express.raw({ type: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'], limit: MAX_BYTES }), wrap(async (req, res) => {
+  r.post('/media', pageGuard(db, auth, ['/admin/reels', '/admin/billing/inventory', '/admin/categories', '/admin/stitching/designs']), express.raw({ type: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'], limit: MAX_BYTES }), wrap(async (req, res) => {
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'Send the file as the request body (JPEG, PNG, WebP, MP4 or WebM, up to 4 MB)');
     const mime = sniff(req.body);
     if (!mime || mime !== req.get('content-type')?.split(';')[0]) throw new HttpError(400, 'That file is not a valid JPEG, PNG, WebP, MP4 or WebM file');
@@ -125,15 +131,15 @@ export function mediaAdmin({ db, auth }) {
   // ---- category + collection cover images ----
   const covers = (table, col, posCol, fallbackSql) => {
     // `fallback` is the product photo the site uses while no cover is uploaded, so staff can position the photo that is really shown.
-    r.get(`/${table}`, pageGuard(db, auth, '/admin/storefront'), wrap(async (_req, res) => res.json(await rows(db, `SELECT t.id, t.name, t.slug, t.${col} AS image, t.${posCol} AS pos, (${fallbackSql}) AS fallback FROM ${table} t ORDER BY t.display_order, t.id`))));
-    r.put(`/${table}/:id/focus`, pageGuard(db, auth, '/admin/storefront'), wrap(async (req, res) => {
+    r.get(`/${table}`, pageGuard(db, auth, '/admin/categories'), wrap(async (_req, res) => res.json(await rows(db, `SELECT t.id, t.name, t.slug, t.${col} AS image, t.${posCol} AS pos, (${fallbackSql}) AS fallback FROM ${table} t ORDER BY t.display_order, t.id`))));
+    r.put(`/${table}/:id/focus`, pageGuard(db, auth, '/admin/categories'), wrap(async (req, res) => {
       const { pos } = z.object({ pos: z.string().regex(/^\d{1,3}% \d{1,3}%$/).nullable() }).parse(req.body);
       const u = await db.query(`UPDATE ${table} SET ${posCol} = $2 WHERE id = $1 RETURNING id`, [pid.parse(req.params.id), pos]);
       if (!u.rows.length) throw new HttpError(404, 'Not found');
       await audit(db, req.user.id, `${table}.focus`, table, req.params.id);
       res.json({ ok: true });
     }));
-    r.put(`/${table}/:id/image`, pageGuard(db, auth, '/admin/storefront'), wrap(async (req, res) => {
+    r.put(`/${table}/:id/image`, pageGuard(db, auth, '/admin/categories'), wrap(async (req, res) => {
       const { url } = z.object({ url: imageUrl.nullable() }).parse(req.body);
       const old = await one(db, `SELECT ${col} AS image FROM ${table} WHERE id = $1`, [pid.parse(req.params.id)]);
       if (!old) throw new HttpError(404, 'Not found');

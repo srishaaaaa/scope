@@ -73,7 +73,7 @@ export default function LuxuryFooter() {
           </ul>
         </div>
       </div>
-      <motion.div className="foot-mark" aria-hidden="true" style={{ x: mx }}><span>SCOPE 13</span></motion.div>
+      <motion.div className="foot-mark" aria-hidden="true" style={{ x: mx }}><img src="/images/scope13-wordmark-white.webp" alt="" width="1358" height="686" loading="lazy" /></motion.div>
       <div className="foot-base">
         <span>© {new Date().getFullYear()} SCOPE 13. All rights reserved.</span>
         <span className="foot-legal"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/shipping-returns">Shipping &amp; returns</Link></span>

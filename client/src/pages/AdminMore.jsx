@@ -6,6 +6,7 @@ import { isEmbed, parseVideo } from '../lib/media';
 import AdminShell, { Icon } from '../components/AdminShell';
 import Modal from '../components/Modal';
 import StaffOnly from '../components/StaffOnly';
+import { CategoryCovers } from './AdminMedia';
 
 // Categories ("Taxonomy") and Instagram Reels panels, in the shared admin layout. Authorization is enforced by the API.
 function useGate() {
@@ -95,8 +96,7 @@ export function AdminCategories() {
   if (gate) return gate;
   const act = async (fn, msg) => { try { await fn(); if (msg) toast(msg); await load(); loadCatalog?.(); loadSite?.() } catch (e) { setErr(e.message) } };
   return (
-    <AdminShell title="Taxonomy" sub="Manage departments and categories" actions={<button className="dpos-btn" onClick={() => setModal('category')}><Icon n="plus" size={16} />Add category</button>}>
-      <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search departments or categories…" aria-label="Search" />
+    <AdminShell title="Taxonomy" sub="Manage departments and categories" actions={<><input type="search" className="tx-search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search departments or categories…" aria-label="Search" /><button className="dpos-btn" onClick={() => setModal('category')}><Icon n="plus" size={16} />Add category</button></>}>
       <Err>{err}</Err>
       <div className="dpos-tx">
         <div>
@@ -119,6 +119,7 @@ export function AdminCategories() {
             </div>))}
         </div>
       </div>
+      <div className="adm" style={{ marginTop: 18 }}><CategoryCovers /></div>
       {edit && <PiecesModal kind={edit.kind} item={edit.item} onClose={() => setEdit(null)} onDone={() => { toast('Saved.'); load(); loadCatalog?.() }} />}
       {modal && <AddModal kind={modal} onClose={() => setModal(null)} onDone={() => { toast(modal === 'category' ? 'Category added.' : 'Category added.'); load(); loadCatalog?.() }} />}
     </AdminShell>
@@ -126,9 +127,10 @@ export function AdminCategories() {
 }
 
 // Three reel slots = the first three Instagram posts, which the homepage "Inside SCOPE 13" section plays.
-const REEL_MAX = 6, PHOTO_MAX = 6;
+const REEL_MAX = 24, PHOTO_MAX = 24;
 
-// Reels & Photo Gallery: up to 6 videos (shown first on the home page) and up to 6 photos (shown after them), each in its own slots.
+// Reels & Photo Gallery: up to 24 videos (shown first on the home page) and up to 24 photos (shown after them), each in its own slots.
+// The home page shows six of each and a "Load more" button for the rest.
 export function AdminReels() {
   const gate = useGate(); const { toast, loadSite } = useApp();
   const [s, setS] = useState(null); const [busy, setBusy] = useState(null); const [err, setErr] = useState(); const input = useRef(); const target = useRef({ kind: 'video', i: 0 });
@@ -167,7 +169,7 @@ export function AdminReels() {
     const cur = lists[kind];
     return (
       <div className="dpos-reels six">
-        {Array.from({ length: max }, (_, i) => {
+        {Array.from({ length: Math.min(max, Math.max(6, cur.length + 1)) }, (_, i) => {
           const p = cur[i]; const live = !!p; const canAdd = i <= cur.length; const key = kind + i;
           return (
             <section className="dpos-reel" key={key}>
@@ -184,13 +186,15 @@ export function AdminReels() {
     );
   };
   return (
-    <AdminShell title="Reels & Photo Gallery" sub="Add up to 6 reels (videos) and up to 6 photos. On the home page the reels come first, then the photo gallery.">
+    <AdminShell title="Reels & Photo Gallery" sub="Add up to 24 reels (videos) and up to 24 photos. The home page shows 6 of each first, with a Load more button for the rest.">
       <Err>{err}</Err>
       <input ref={input} type="file" hidden onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) upload(target.current.kind, target.current.i, f) }} />
+      <div className="rl-head">
       <h2 className="serif adm-h2">Reels <span className="muted small">({lists.video.length} of {REEL_MAX} · upload MP4/WebM (max 4 MB) or paste a link)</span></h2>
       <div className="dpos-linkrow">
         <input type="url" value={link} onChange={e => setLink(e.target.value)} onKeyDown={e => e.key === 'Enter' && addLink()} placeholder="Paste a reel link: Instagram reel, YouTube or a direct .mp4 link" aria-label="Reel link" />
         <button className="dpos-btn" onClick={addLink} disabled={busy !== null || !s || !link.trim()}>{busy === 'link' ? 'Adding…' : 'Add reel'}</button>
+      </div>
       </div>
       {grid('video', REEL_MAX, 'Reel')}
       <h2 className="serif adm-h2" style={{ marginTop: 28 }}>Photo gallery <span className="muted small">({lists.photo.length} of {PHOTO_MAX} · JPEG, PNG or WebP)</span></h2>

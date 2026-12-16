@@ -173,7 +173,7 @@
 .pe2-vh{ display: flex; justify-content: space-between; align-items: flex-start; gap: 12px }
 .pe2-vh h3{ margin: 0 }
 .pe2-rows{ display: grid; gap: 10px }
-.pe2-rh, .pe2-row{ display: grid; grid-template-columns: 1.1fr 1.1fr 1fr 1fr .9fr 1fr 40px; gap: 12px; align-items: center }
+.pe2-rh, .pe2-row{ display: grid; grid-template-columns: 1.3fr 1fr 1fr .9fr 1fr 40px; gap: 12px; align-items: center }
 .pe2-rh{ font-size: 11.5px; font-weight: 800; letter-spacing: .14em; color: #6f6b66; padding: 0 14px }
 .pe2-row{ background: #fff; padding: 10px 14px; border-radius: 16px }
 .pe2-row input{ border-radius: 12px }
@@ -1468,3 +1468,175 @@ div.dpos .ra.pay { background: #e4f5ea; color: #1c7a4b } div.dpos .ra.pay:hover 
 div.dpos .dpos-card:has(.inv-chips) { padding: 12px 16px !important; display: flex !important; flex-wrap: wrap; align-items: center; gap: 10px 12px }
 div.dpos .dpos-card:has(.inv-chips) select { height: 34px !important; min-width: 150px; font-size: 12px !important }
 div.dpos .dpos-card:has(.inv-chips) input[type=search] { margin-left: auto; width: 240px; height: 34px !important }
+
+/* Darker text across the admin forms and measurement window */
+div.dpos input, div.dpos select, div.dpos textarea, .dpos-modal input, .dpos-modal select, .dpos-modal textarea { color: #242424 !important }
+div.dpos ::placeholder, .dpos-modal ::placeholder { color: #6a6a6a !important; opacity: 1 }
+div.dpos .muted, div.dpos small, .dpos-modal .muted, .dpos-modal small { color: #242424 !important }
+.msr .msr-l, .msr label, .msr-f > span, .msr em { color: #242424 !important } .msr input { color: #242424 !important } .msr .cm, .msr-cm span { color: #242424 !important }
+.dpos-modal .dpos-sheet:has(.msr) { width: min(720px, 96vw) !important; max-height: 94vh } .msr { max-height: calc(94vh - 190px); overflow-y: auto; padding-right: 6px }
+.msr input { height: 36px !important }
+
+/* Invoice preview window: theme purple instead of black */
+.invprev-bar { background: #242424 !important } .invprev-bar button { background: rgba(255, 255, 255, .16) !important }
+.invprev-bar button:hover { background: rgba(255, 255, 255, .28) !important }
+.invprev-tabs button.on { background: #242424 !important; border-color: #242424 !important }
+/* Edit invoice: added lines align with the price column */
+.ei-row.ei-new { grid-template-columns: minmax(0, 1fr) 70px 104px 84px !important } .ei-price { font-size: 13px; font-weight: 600; text-align: left; align-self: end; padding-bottom: 9px; color: #242424 }
+.ei-add .ei-search input { height: 36px }
+.ei-split { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12px }
+.ei-split button { padding: 5px 12px; border-radius: 999px; border: 1px solid #d6d6d6; background: #fff; font-weight: 600; font-size: 11.5px } .ei-split button.on { background: #eeeeee; border-color: #242424; color: #242424 }
+.ei-split label { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; margin-left: 4px } .ei-split input { width: 110px; height: 32px !important } .ei-split small { flex: 1 1 100%; color: #242424 }
+.ei-del { margin-left: 8px; width: 22px; height: 22px; border-radius: 50%; background: #fdeaea; color: #c1121f; font-size: 11px; line-height: 1 }
+
+/* Analytics: calculation formula bar and the refunds tick, compact and aligned */
+div.dpos .dpos-formula { display: flex !important; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 9px 14px !important; border-radius: 12px !important; font-size: 12.5px !important; margin: 0 !important; min-height: 0 }
+div.dpos .dpos-formula > span:first-child { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; color: #242424 }
+div.dpos .dpos-formula b.tag { padding: 3px 9px !important; font-size: 10px !important; border-radius: 7px !important; letter-spacing: .08em }
+div.dpos .dpos-formula > :last-child { font-weight: 600; color: #242424 } div.dpos .dpos-formula > :last-child b { color: #1c7a4b }
+div.dpos .an-reduce { display: inline-flex !important; align-items: center; gap: 8px; margin: 6px 0 12px !important; padding: 7px 14px; border-radius: 10px; background: #fff; border: 1px solid #eaeaea; font-size: 12.5px !important; font-weight: 600; width: fit-content; color: #242424 }
+div.dpos .an-reduce input { width: 16px; height: 16px; accent-color: #242424 } div.dpos .an-reduce small { font-weight: 500; color: #242424 !important; font-size: 11.5px }
+
+/* Edit bill: two columns like the Billing panel (plum theme) */
+.dpos-modal .dpos-sheet:has(.ei-two) { width: min(1020px, 96vw) !important }
+.ei-two { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 12px 14px; align-items: start }
+.ei-colL, .ei-colR { display: grid; gap: 10px; align-content: start; min-width: 0 }
+.ei-two .ei-foot, .ei-two .dpos-err { grid-column: 1 / -1 }
+.ei-card { border: 1px solid #e6e6e6; border-radius: 12px; padding: 10px 12px; background: #fff; display: grid; gap: 8px }
+.ei-card h4 { margin: 0; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #242424; font-weight: 700 }
+.ei-card .ei-items { border: 0; padding: 0; background: none }
+.ei-row.g, .ei-row.ei-new.g { grid-template-columns: minmax(0, 1fr) 54px 56px 92px 84px !important }
+.ei-row:not(.g), .ei-row.ei-new:not(.g) { grid-template-columns: minmax(0, 1fr) 56px 92px 84px !important }
+.ei-row { align-items: center !important } .ei-row input { height: 32px; padding: 4px 8px }
+.ei-head { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #555555; font-weight: 700 } .ei-head span:last-child { text-align: right }
+.ei-dd { display: grid; grid-template-columns: 56px 1fr; gap: 6px } .ei-dd select { height: 36px; border-radius: 10px; border: 1px solid #d6d6d6; padding: 0 6px }
+.ei-seg { display: flex; gap: 6px } .ei-seg button { flex: 1; padding: 7px; border-radius: 10px; border: 1px solid #d6d6d6; background: #fff; font-weight: 600; font-size: 12px } .ei-seg button.on { background: #242424; border-color: #242424; color: #fff }
+.ei-gst { display: grid; gap: 8px } .ei-chk { display: flex; gap: 8px; align-items: center; font-size: 12.5px; font-weight: 600; color: #242424 }
+.ei-sum { display: grid; gap: 4px } .ei-sum p { margin: 0; display: flex; justify-content: space-between; font-size: 13px; color: #242424 }
+.ei-sum .tot { border-top: 1px solid #e6e6e6; padding-top: 6px; margin-top: 2px; font-size: 16px; font-weight: 800; color: #242424 } .ei-sum small { color: #787878; text-align: right }
+.ei-totalc { background: #f8f8f8; border-color: #c2c2c2 }
+@media (max-width: 860px) { .ei-two { grid-template-columns: 1fr } }
+.usr-bar { display: flex !important; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap }
+.usr-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0 } .usr-left input[type=search] { height: 40px; border-radius: 999px; padding: 0 16px }
+.usr-bar > :last-child { margin-left: auto }
+
+/* Billing order lines: one tidy grid — item | price | GST | qty | actions — measurements underneath */
+div.dpos .dpos-lines .dpos-lh, div.dpos .dpos-lines .dpos-line { grid-template-columns: minmax(0, 1fr) 96px 104px 108px 78px !important; column-gap: 10px !important }
+div.dpos .dpos-lines:not(.gst) .dpos-lh, div.dpos .dpos-lines:not(.gst) .dpos-line { grid-template-columns: minmax(0, 1fr) 110px 108px 78px !important }
+div.dpos .dpos-lines .dpos-lh { padding: 8px 4px }
+div.dpos .dpos-lines .dpos-line { padding: 12px 4px !important }
+div.dpos .dpos-lines .dpos-line > .ln-end { display: contents !important }
+div.dpos .dpos-lines .dpos-line .dpos-qty { grid-column: auto !important; grid-row: 1 !important; justify-self: start; height: 38px }
+div.dpos .dpos-lines .dpos-line .ln-acts { grid-column: auto !important; grid-row: 1 !important; justify-self: end; display: flex; align-items: center; gap: 6px; height: 38px }
+div.dpos .dpos-lines .dpos-line .ln-cols > * { grid-row: 1 }
+div.dpos .dpos-lines .dpos-line .ln-cols select { padding: 0 24px 0 10px }
+div.dpos .dpos-lines .dpos-line .msr-line { grid-column: 1 / -1 !important; grid-row: 2 !important; margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; background: #f8f8f8; border-left: 3px solid #242424 }
+div.dpos .dpos-lines .dpos-line .msr-sum { font-size: 12px; color: #242424 }
+@media (max-width: 899px) {
+  div.dpos .dpos-lines .dpos-line, div.dpos .dpos-lines.gst .dpos-line { grid-template-columns: minmax(0, 1fr) auto !important }
+  div.dpos .dpos-lines .dpos-line > .ln-end { display: flex !important; grid-column: 1 / -1; justify-content: space-between; align-items: center }
+  div.dpos .dpos-lines .dpos-line .dpos-qty, div.dpos .dpos-lines .dpos-line .ln-acts { grid-row: auto !important }
+  div.dpos .dpos-lines .dpos-line .msr-line { grid-row: auto !important }
+}
+div.dpos .dpos-lines.gst .dpos-lh, div.dpos .dpos-lines.gst .dpos-line { grid-template-columns: minmax(0, 1fr) 84px 98px 104px 74px !important; column-gap: 8px !important }
+div.dpos .dpos-lines:not(.gst) .dpos-lh, div.dpos .dpos-lines:not(.gst) .dpos-line { grid-template-columns: minmax(0, 1fr) 100px 104px 74px !important; column-gap: 8px !important }
+div.dpos .dpos-lines .dpos-line .ln-cols select.dpos-ln-gst { min-width: 0 !important; width: 100% !important }
+div.dpos .dpos-lines .dpos-lh span:nth-last-child(2) { text-align: left }
+
+/* Billing summary: tidy GST block */
+.gst-box { display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; align-items: center; margin: 10px 0 4px; padding: 10px 12px; border: 1px solid #e2e2e2; border-radius: 14px; background: #f8f8f8 }
+.gst-box .dpos-incl { margin: 0; font-size: 12.5px; font-weight: 600; color: #242424 }
+.gst-rate { display: grid; gap: 3px; justify-items: end; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; color: #555555; grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center }
+.gst-rate .gst-in { display: inline-flex; align-items: center; gap: 6px } .gst-rate .gst-in input { width: 84px; height: 36px; text-align: center; border-radius: 10px } .gst-rate .gst-in em { font-style: normal; font-weight: 800; color: #242424 }
+.gst-hint { grid-column: 1 / -1; margin: 0; font-size: 11px; line-height: 1.45; color: #686868 }
+div.dpos .dpos-ledger { padding-top: 4px }
+div.dpos .dpos-lrow input { width: 120px; height: 38px; text-align: right }
+div.dpos .gst-box .gst-rate { display: flex !important; justify-content: space-between; align-items: center; gap: 10px; grid-column: 1 / -1; width: 100% }
+div.dpos .gst-box .gst-rate > span:first-child { text-align: left; white-space: nowrap }
+div.dpos .gst-box .gst-rate .gst-in input { width: 104px !important; padding: 0 8px !important; font-size: 12.5px; text-align: center }
+div.dpos .gst-box .dpos-incl { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px }
+html body .dpos-modal .dpos-sheet:has(.ei-two) { width: min(1020px, 96vw) !important; max-width: min(1020px, 96vw) !important }
+html body .ei-two { grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr) !important }
+.ei-card .ei-row.ei-head { font-size: 10px }
+.ei-colR .ei-grid { grid-template-columns: 1fr 1fr }
+@media (max-width: 860px) { html body .ei-two { grid-template-columns: 1fr !important } }
+html body div.dpos-modal > .dpos-sheet:has(> .ei-two):not(.invprev):not(.wide) { width: min(1020px, 96vw) !important; max-width: none !important; max-height: 94vh; overflow-y: auto }
+
+/* Add and Edit product: the variants table looks exactly like the Add rows (white rounded rows, same columns) */
+.pe2 .pe-vars { width: 100%; border-collapse: separate; border-spacing: 0 10px; table-layout: fixed }
+.pe2 .pe-vars thead th { font-size: 11.5px; font-weight: 800; letter-spacing: .14em; color: #6f6b66; padding: 0 6px; text-align: left; text-transform: uppercase; background: none; border: 0 }
+.pe2 .pe-vars thead th.r, .pe2 .pe-vars td.r { text-align: left }
+.pe2 .pe-vars tbody td, .pe2 .pe-vars tfoot td { background: #fff; padding: 10px 6px; border: 0; vertical-align: middle }
+.pe2 .pe-vars tbody td:first-child, .pe2 .pe-vars tfoot td:first-child { border-radius: 16px 0 0 16px; padding-left: 14px }
+.pe2 .pe-vars tbody td:last-child, .pe2 .pe-vars tfoot td:last-child { border-radius: 0 16px 16px 0; padding-right: 14px }
+.pe2 .pe-vars tfoot td { background: #fbfbfb; border-top: 1px dashed #d3d3d3; border-bottom: 1px dashed #d3d3d3 }
+.pe2 .pe-vars tfoot td:first-child { border-left: 1px dashed #d3d3d3 } .pe2 .pe-vars tfoot td:last-child { border-right: 1px dashed #d3d3d3 }
+.pe2 .pe-vars input { width: 100%; height: 42px; border-radius: 12px; min-width: 0 }
+/* SKU is generated automatically: keep the column out of the way */
+.pe2 .pe-vars th:nth-child(2), .pe2 .pe-vars td:nth-child(2) { display: none }
+.pe2 .pe-vars th:nth-child(1) { width: 22% } .pe2 .pe-vars th:nth-child(3) { width: 17% } .pe2 .pe-vars th:nth-child(4) { width: 17% } .pe2 .pe-vars th:nth-child(5) { width: 13% } .pe2 .pe-vars th:nth-child(6) { width: 9% }
+.pe2 .pe-vars td:last-child { white-space: nowrap; text-align: right }
+.pe2 .pe-vars td:last-child .dpos-btn { height: 34px; padding: 0 12px }
+/* Categories page: the desktop menu's list, as a page */
+.catlist { max-width: 1100px; margin: 0 auto; padding: 120px 20px 56px }
+.catlist h1 { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; font: 800 12px/1.2 'Archivo', system-ui, sans-serif; letter-spacing: .28em; color: #b08a3c }
+.catlist h1::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(176, 138, 60, .45), transparent) }
+.catlist ul { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px }
+.catlist li a { display: block; position: relative; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden; background: #242424; box-shadow: 0 8px 20px rgba(36, 36, 36, .12); text-decoration: none }
+.catlist li a > :not(span) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.catlist li a > span { position: absolute; left: 0; right: 0; bottom: 0; padding: 34px 10px 12px; text-align: center; font: 500 18px/1.2 'Newsreader', Georgia, serif; color: #fff; background: linear-gradient(transparent, rgba(36, 36, 36, .82)) }
+@media (max-width: 699px) { .catlist { padding: 24px 14px 32px } .catlist ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px } .catlist li a { border-radius: 12px } .catlist li a > span { font-size: 15px; padding: 28px 8px 9px } }
+/* Shop: phones choose the category from a dropdown instead of a wall of pills */
+.cat-sel { display: none }
+@media (max-width: 699px) {
+  .catalog .cat-tabs { display: none !important }
+  .catalog .toolbar { flex-direction: column !important; align-items: stretch !important; gap: 8px !important }
+  .catalog .toolbar-r { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; width: 100% }
+  .catalog .toolbar-r .cat-sel { display: block }
+  .catalog .toolbar-r .sel, .catalog .toolbar-r .sel select { width: 100% !important; min-width: 0 }
+  .catalog .toolbar-r .sel select { height: 42px }
+  .catalog .toolbar-r .views { display: none !important }
+  .catalog .toolbar > p { order: 2; text-align: center; margin: 0 }
+}
+
+/* ===== Shop Story: arched portrait, gold keyline, centred editorial type ===== */
+html body .story3.story3 .story3-card { position: relative; display: grid !important; grid-template-columns: minmax(0, .82fr) minmax(0, 1fr); align-items: center; gap: 56px; padding: 56px 64px !important; border-radius: 28px !important; overflow: hidden; background: radial-gradient(120% 90% at 78% 0%, #242424 0%, #242424 46%, #242424 100%) !important; box-shadow: 0 40px 90px -40px rgba(36, 36, 36, .6) !important }
+html body .story3.story3 .story3-card::before { content: ''; position: absolute; inset: 14px; border: 1px solid rgba(232, 200, 136, .38); border-radius: 18px; pointer-events: none }
+html body .story3.story3 .story3-card::after { content: ''; position: absolute; inset: 19px; border: 1px solid rgba(232, 200, 136, .16); border-radius: 14px; pointer-events: none }
+html body .story3.story3 .story3-arch { display: none !important }
+html body .story3.story3 .story3-card > img.story3-img { position: relative !important; inset: auto !important; z-index: 1; display: block; width: 100% !important; max-width: 420px; height: auto !important; aspect-ratio: 4 / 5; justify-self: center; object-fit: cover; border-radius: 999px 999px 16px 16px !important; border: 1px solid #d9b873; padding: 8px; box-sizing: border-box; background: rgba(232, 200, 136, .07); -webkit-mask-image: none !important; mask-image: none !important }
+html body .story3.story3 .story3-card > .story3-panel { position: relative !important; inset: auto !important; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; width: 100% !important; max-width: 560px !important; margin: 0 auto !important; padding: 0 !important; background: transparent !important }
+html body .story3.story3 .story3-panel .story3-logo { position: static !important; display: block; margin: 0 0 14px }
+html body .story3.story3 .story3-panel .story3-logo b { font: 700 11px/1.4 'Archivo', system-ui, sans-serif; letter-spacing: .42em; color: #e8c888 !important }
+html body .story3.story3 .story3-panel .story3-h { margin: 0 !important; font: 500 italic clamp(40px, 4.6vw, 60px)/1.05 'Playfair Display', Georgia, serif !important; background: linear-gradient(180deg, #fff3d6 10%, #d9b873 90%); -webkit-background-clip: text; background-clip: text; color: transparent !important }
+html body .story3.story3 .story3-orn { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 18px 0 22px }
+html body .story3.story3 .story3-orn::before, html body .story3.story3 .story3-orn::after { content: ''; width: 64px; height: 1px; background: linear-gradient(90deg, transparent, #d9b873) }
+html body .story3.story3 .story3-orn::after { transform: scaleX(-1) }
+html body .story3.story3 .story3-orn i { width: 7px; height: 7px; transform: rotate(45deg); background: #d9b873 }
+html body .story3.story3 .story3-panel .story3-p { margin: 0 0 14px !important; font: 400 16px/1.85 'Newsreader', Georgia, serif !important; color: rgba(255, 244, 228, .84) !important }
+html body .story3.story3 .story3-panel .story3-orn + .story3-p { font-size: 19px !important; font-style: italic !important; line-height: 1.7 !important; color: #fff6e6 !important }
+html body .story3.story3 .story3-panel .story3-link { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; padding: 15px 34px; border-radius: 999px; border: 1px solid #e8c888; background: linear-gradient(180deg, #f0d59b, #cfa75c); color: #242424 !important; box-shadow: 0 12px 28px -12px rgba(232, 200, 136, .6) }
+@media (max-width: 899px) {
+  html body .story3.story3 .story3-card { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 36px 30px 40px !important; border-radius: 22px !important }
+  html body .story3.story3 .story3-card::before { inset: 10px; border-radius: 15px }
+  html body .story3.story3 .story3-card::after { inset: 14px; border-radius: 12px }
+  html body .story3.story3 .story3-card > img.story3-img { max-width: 290px; padding: 6px }
+  html body .story3.story3 .story3-panel .story3-h { font-size: 38px !important }
+  html body .story3.story3 .story3-orn { margin: 14px 0 18px }
+  html body .story3.story3 .story3-panel .story3-p { font-size: 14.5px !important; line-height: 1.8 !important }
+  html body .story3.story3 .story3-panel .story3-orn + .story3-p { font-size: 16px !important }
+}
+html body .story3.story3.story3 .story3-panel .story3-logo.story3-logo { position: static !important; inset: auto !important; align-self: stretch !important; width: 100% !important; text-align: center !important; transform: none !important; margin: 0 0 14px !important; padding: 0 !important }
+html body .story3.story3.story3 .story3-panel a.story3-link.story3-link, html body .story3.story3.story3 .story3-panel a.story3-link.story3-link * { color: #242424 !important; -webkit-text-fill-color: #242424 !important }
+
+/* invoice preview: the window ends where the bill ends (it scrolls only when the bill is longer than the screen) */
+html body .dpos-modal:has(> .dpos-sheet.invprev) { align-items: center !important; justify-content: center }
+html body div.dpos-modal > .dpos-sheet.invprev.invprev, html body div.dpos .dpos-modal .dpos-sheet.invprev.invprev { height: auto !important; max-height: 94dvh !important; align-self: center !important; place-self: center !important }
+html body .dpos-modal .dpos-sheet.invprev iframe { flex: 0 1 auto !important; min-height: 0; height: 70vh }
+
+/* product page on phones with nothing below the details: the whole page is the card's cream, on any screen height */
+@media (max-width: 699px) {
+  html:has(.pdp + .sticky-buy), html body:has(.pdp + .sticky-buy), html body:has(.pdp + .sticky-buy) main.page, html body:has(.pdp + .sticky-buy) main.page > .pdp-wrap { background: #fffaf2 !important }
+  html body:has(.pdp + .sticky-buy) .footer-fade { display: none }
+  html body .pdp-wrap > .pdp:has(+ .sticky-buy) .pdp-info.pdp-info { box-shadow: 0 -14px 24px -12px rgba(0, 0, 0, .25) !important }
+}

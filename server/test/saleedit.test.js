@@ -146,3 +146,59 @@ test('analytics follow edits and returns: revenue, units and product totals move
   assert.ok(r2.returned.total > 0 && r2.returned.count >= 1, 'a return is counted as refunded on the day it was made');
   assert.ok(r2.revenue <= r2.grossRevenue, "and takes its value off that day's revenue");
 });
+
+test('editing an invoice can add a product from inventory: priced from the database, stock taken, total updated', async () => {
+  const o = await login();
+  const cat = (await o('GET', '/admin/pos/catalog')).body.filter(x => x.stock >= 3);
+  const [v, w] = [cat[0], cat.find(x => x.name !== cat[0].name)];
+  const s = (await sale(o, [{ variantId: v.variantId, qty: 1 }])).body;
+  const w0 = await stockOf(w.variantId);
+  const e = await o('PATCH', `/admin/pos/sales/${s.invoiceNo}`, { items: s.items.map(i => ({ id: i.id, quantity: i.quantity })), addItems: [{ variantId: w.variantId, qty: 2 }], payment: { mode: 'cash' } });
+  assert.equal(e.status, 200, JSON.stringify(e.body));
+  assert.equal(e.body.items.length, 2, 'the new line is on the bill');
+  const added = e.body.items.find(i => i.name === w.name);
+  assert.equal(added.unitPrice, w.price, 'price comes from the inventory, not the client');
+  assert.equal(added.quantity, 2);
+  assert.ok(e.body.total > s.total, 'the total went up');
+  assert.equal(await stockOf(w.variantId), w0 - 2, 'stock of the added product went down');
+  const tooMany = await o('PATCH', `/admin/pos/sales/${s.invoiceNo}`, { items: e.body.items.map(i => ({ id: i.id, quantity: i.quantity })), addItems: [{ variantId: w.variantId, qty: 999 }], payment: { mode: 'cash' } });
+  assert.equal(tooMany.status, 409, 'cannot add more than is in stock');
+});
+
+test('an edited bill can be re-paid as a split: one method typed, the other takes the rest', async () => {
+  const o = await login();
+  const v = (await o('GET', '/admin/pos/catalog')).body.find(x => x.stock >= 5);
+  const s = (await o('POST', '/admin/pos/sales', { idempotencyKey: 'sp-' + Math.random().toString(36).slice(2), channel: 'retail', items: [{ variantId: v.variantId, qty: 2 }], customerName: 'Sp', customerPhone: '9000000011', isGst: false, paymentMode: 'cash' })).body;
+  const e = await o('PATCH', `/admin/pos/sales/${s.invoiceNo}`, { items: [{ id: s.items[0].id, quantity: 1 }], payment: { mode: 'split', split: { cash: 100, upi: null, card: 0 } } });
+  assert.equal(e.status, 200);
+  assert.equal(e.body.paymentMode, 'split'); assert.equal(e.body.payCash, 100); assert.equal(e.body.payUpi, e.body.total - 100);
+});
+
+test('editing a bill can change discount, delivery and GST like the billing panel', async () => {
+  const o = await login();
+  const v = (await o('GET', '/admin/pos/catalog')).body.find(x => x.stock >= 5);
+  const s = (await o('POST', '/admin/pos/sales', { idempotencyKey: 'bl-' + Math.random().toString(36).slice(2), channel: 'retail', items: [{ variantId: v.variantId, qty: 1 }], customerName: 'Bl', customerPhone: '9000000012', isGst: false, paymentMode: 'cash' })).body;
+  // Non-GST -> GST (added on top, flat 10%), 10% discount, delivery 50.00
+  const e = await o('PATCH', `/admin/pos/sales/${s.invoiceNo}`, { billing: { isGst: true, gstRate: 10, gstInclusive: false, discountType: 'percent', discountValue: 10, deliveryFee: 5000 } });
+  assert.equal(e.status, 200);
+  const base = s.subtotal, disc = Math.round(base * 0.1), tax = Math.round((base - disc) * 0.1);
+  assert.equal(e.body.isGst, true); assert.equal(e.body.discount, disc); assert.equal(e.body.tax, tax); assert.equal(e.body.deliveryFee, 5000);
+  assert.equal(e.body.total, base - disc + tax + 5000);
+  assert.equal(e.body.payCash, e.body.total);
+  // GST inclusive: total = prices - discount + delivery, tax sits inside
+  const f = await o('PATCH', `/admin/pos/sales/${s.invoiceNo}`, { billing: { isGst: true, gstRate: 10, gstInclusive: true, discountType: 'fixed', discountValue: 0, deliveryFee: 0 } });
+  assert.equal(f.status, 200); assert.equal(f.body.taxInclusive, true); assert.equal(f.body.total, base);
+  // and back to Non-GST
+  const g = await o('PATCH', `/admin/pos/sales/${s.invoiceNo}`, { billing: { isGst: false } });
+  assert.equal(g.body.isGst, false); assert.equal(g.body.tax, 0); assert.equal(g.body.total, base);
+});
+
+test('customer suggestions: typing part of a name or mobile finds the customer with their last address', async () => {
+  const o = await login();
+  const v = (await o('GET', '/admin/pos/catalog')).body.find(x => x.stock >= 3);
+  await o('POST', '/admin/pos/sales', { idempotencyKey: 'sg-' + Math.random().toString(36).slice(2), channel: 'retail', items: [{ variantId: v.variantId, qty: 1 }], customerName: 'Meena Suggest', customerPhone: '9876501234', customerAddress: '12 Temple Street, Kumbakonam', isGst: false, paymentMode: 'cash' });
+  const byName = (await o('GET', '/admin/pos/customers?q=Meena')).body;
+  assert.ok(byName.some(c => c.phone === '9876501234' && c.address === '12 Temple Street, Kumbakonam'));
+  const byPhone = (await o('GET', '/admin/pos/customers?q=98765')).body;
+  assert.ok(byPhone.some(c => c.name === 'Meena Suggest'));
+});

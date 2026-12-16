@@ -23,7 +23,7 @@ export default function Wordmark({ to = '/', className = '', onClick }) {
   return (
     <Link to={to} onClick={onClick} className={`wordmark has-logo ${className}`} aria-label="SCOPE 13 — home" data-cursor="HOME">
       <img className="wm-logo" src={logo} fetchpriority="high" decoding="async" alt="SCOPE 13, a clothing era" />
-      <span className="wm-text" aria-hidden="true"><b>SCOPE</b><i>13</i></span>
+      <img className="wm-name" src="/images/scope13-name.webp" alt="" width="600" height="134" />
     </Link>
   );
 }

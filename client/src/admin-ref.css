@@ -1,4 +1,4 @@
-/* Admin rules that the reference app keeps in its shared nav.css. Imported right after nav.css so they sit in the same place. */
+/* Admin rules that the reference app keeps in its shared stylesheets. */
 .dpos-browse { margin-top: 12px }
 .dpos-crumb { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; font-size: 13px }
 .dpos-crumb button:not(.dpos-btn), .dpos-crumb span { padding: 4px 10px; border-radius: 999px; opacity: .65 }
@@ -432,3 +432,6 @@
 .adv-kpis.five .adv-k b { font-size: 24px }
 .dpos-head-r { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-left: auto }
 .dpos-head-r .dpos-view { white-space: nowrap; padding: 8px 14px; border: 1px solid var(--d-line, #e7e1d6); border-radius: 999px; background: var(--d-card, #fff) }
+@media (min-width: 900px) {
+body:not(:has(.dpos)):not(:has(.inv-page)) { zoom: .9 }
+}

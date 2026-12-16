@@ -28,3 +28,39 @@
 @keyframes hc-look { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .s13-h-fig img.look-in { animation: none } }
 @media (max-width: 900px) { .s13-h-looks { bottom: 52px; gap: 10px } .s13-h-looks > button { width: 40px; height: 40px } }
+
+/* Collections dropdown: compact, three columns, readable "View all" */
+.site-header .mega.mega-sm { width: min(468px, calc(100vw - 24px)) !important; top: calc(100% + 2px) !important; border-radius: 14px !important; background: #fff !important; border: 1px solid rgba(11, 11, 11, .1) !important; box-shadow: 0 20px 36px -22px rgba(0, 0, 0, .45) !important }
+.site-header .mega.mega-sm .mega-in { padding: 12px 14px 10px !important; max-height: calc(100vh - 170px); overflow-y: auto }
+.site-header .mega-sm .mega-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 6px; padding: 0 4px 8px; border-bottom: 1px solid rgba(11, 11, 11, .12) }
+.site-header .mega-sm .mega-head .mega-label { margin: 0 !important; font-size: 9px !important; letter-spacing: .26em !important; color: #0b0b0b !important }
+.site-header .mega-sm .mega-head .mega-label::after { display: none !important }
+.site-header .mega-sm .mega-head .mega-all { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0 !important; height: auto; background: none !important; border: 0 !important; border-radius: 0; box-shadow: none; color: #0b0b0b !important; font-size: 9px !important; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; transform: none }
+.site-header .mega-sm .mega-cats { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; column-gap: 8px !important; row-gap: 0 !important; margin: 0; padding: 0 }
+.site-header .mega-sm .mega-cats li { border: 0 !important; min-width: 0 }
+.site-header .mega-sm .mega-cats a { display: flex !important; align-items: center; height: 32px; padding: 0 8px !important; border-radius: 8px; font: 500 12px/1.2 var(--sans) !important; letter-spacing: 0; color: #1c1c1c !important; white-space: nowrap }
+.site-header .mega-sm .mega-cats a .t { overflow: hidden; text-overflow: ellipsis; color: inherit !important }
+.site-header .mega-sm .mega-cats a .ar { display: none }
+.site-header .mega-sm .mega-cats a:hover, .site-header .mega-sm .mega-cats a:focus-visible { padding-left: 8px !important; background: #0b0b0b !important; color: #fff !important }
+
+/* ===== supplied SCOPE 13 lettering: hero wordmark behind the model, letters-only name in the header ===== */
+.wordmark .wm-logo { display: none !important }
+.wordmark .wm-name { display: block; height: 26px; width: auto }
+.s13-foot .wordmark .wm-name, .mobile-menu.dark .wm-name, footer .wordmark .wm-name { filter: invert(1) }
+.site-header .hdr > .hdr-logo { padding-left: 12px !important }
+.s13-h-word-in { font-size: inherit !important; margin: 0 !important; display: flex; justify-content: center; width: 100% }
+.s13-h-word-in .s13-h-mask { overflow: visible; display: block; padding: 0; margin: 0 }
+.s13-h-logo { display: block; width: min(62vw, 880px, calc(100svh * 1.36)); height: auto; transform-origin: 50% 50% }
+.s13-h-word { place-items: start center !important; padding-top: clamp(14px, 4.5vh, 56px) }
+@media (max-width: 900px) {
+  .wordmark .wm-name { height: 20px }
+  .s13-h-word { padding-top: 17% }
+  .s13-h-logo { width: 94vw }
+}
+
+@media (min-width: 901px) { .s13-h-badge { left: auto !important; right: max(var(--pad), 6vw) !important; top: 7% !important } }
+@media (max-width: 900px) { .s13-h-badge { top: 2% !important; width: 68px !important; height: 68px !important } }
+@media (min-width: 901px) and (max-width: 1200px) { .s13-h-logo { width: min(52vw, calc(100svh * 1.2)) } .s13-h-word { padding-left: 8vw } }
+
+/* footer: the white lettering */
+.foot-mark img { display: block; width: min(78vw, 720px); height: auto }

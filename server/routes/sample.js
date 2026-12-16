@@ -1,3 +1,4 @@
+import { pruneHomepage } from './settings.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { one } from '../db/index.js';
@@ -11,6 +12,8 @@ export const sweepMedia = (db, grace = false) => db.query(`
     AND NOT EXISTS (SELECT 1 FROM product_images i WHERE i.image_url = '/api/media/' || m.id)
     AND NOT EXISTS (SELECT 1 FROM categories c WHERE c.image_url = '/api/media/' || m.id)
     AND NOT EXISTS (SELECT 1 FROM collections c WHERE c.hero_image = '/api/media/' || m.id)
+    AND NOT EXISTS (SELECT 1 FROM order_items oi WHERE oi.variant_snapshot->>'image' = '/api/media/' || m.id)
+    AND NOT EXISTS (SELECT 1 FROM product_reviews rv WHERE rv.product_image = '/api/media/' || m.id)
     AND NOT EXISTS (SELECT 1 FROM store_settings s WHERE s.value::text LIKE '%/api/media/' || m.id || '"%')`, [grace]);
 
 // Admin tools for demo data and product removal. Every deletion is a real, audited action done by staff.
@@ -37,6 +40,7 @@ export default function sampleAdmin({ db, auth }) {
       return { products: p.rows.length, reviews: v.rows.length, enquiries: e.rows.length };
     });
     await sweepMedia(db);
+    await pruneHomepage(db);
     res.json({ ok: true, removed });
   }));
 
@@ -47,6 +51,7 @@ export default function sampleAdmin({ db, auth }) {
     const d = await db.query('DELETE FROM products WHERE id = $1 RETURNING slug, name', [id]);
     if (!d.rows.length) throw new HttpError(404, 'Product not found');
     await audit(db, req.user.id, 'product.delete', 'product', d.rows[0].slug, { name: d.rows[0].name });
+    await pruneHomepage(db);
     await sweepMedia(db);
     res.json({ ok: true });
   }));

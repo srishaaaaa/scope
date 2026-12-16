@@ -35,12 +35,10 @@ function PageLoader() {
 const lazyEl = (load, name) => { const C = lazy(() => load().then(m => ({ default: name ? m[name] : m.default }))); return <Suspense fallback={<PageLoader />}><C /></Suspense> };
 const store = () => import('./pages/AdminStore'), media = () => import('./pages/AdminMedia'), more = () => import('./pages/AdminMore');
 const A = {
-  stitchDash: lazyEl(() => import('./pages/StitchPages').then(m => ({ default: m.StitchDashboard }))), stitchOrders: lazyEl(() => import('./pages/StitchPages').then(m => ({ default: m.StitchOrders }))), stitchReports: lazyEl(() => import('./pages/StitchPages').then(m => ({ default: m.StitchReports }))),
-  stitch: lazyEl(() => import('./pages/AdminStitching')), stitchNew: lazyEl(() => import('./pages/AdminStitching').then(m => ({ default: () => <m.default view="new" /> }))), stitchDetail: lazyEl(() => import('./pages/AdminStitching').then(m => ({ default: () => <m.default view="detail" /> }))), stitchPrint: lazyEl(() => import('./pages/stitching/Print')),
   pos: lazyEl(() => import('./pages/AdminPos')), invoice: lazyEl(() => import('./pages/InvoicePage')), coupon: lazyEl(() => import('./pages/CouponCard')),
   orders: lazyEl(store, 'AdminOrders'), reviews: lazyEl(store, 'AdminReviews'), users: lazyEl(store, 'AdminUsers'),
-  designs: lazyEl(() => import('./pages/StitchDesigns')), delivery: lazyEl(() => import('./pages/AdminDelivery')), categories: lazyEl(more, 'AdminCategories'), reels: lazyEl(more, 'AdminReels'),
-  trending: lazyEl(media, 'AdminTrending'), enquiries: lazyEl(media, 'AdminEnquiries'), sample: lazyEl(media, 'AdminSample'),
+  delivery: lazyEl(() => import('./pages/AdminDelivery')), categories: lazyEl(more, 'AdminCategories'), reels: lazyEl(more, 'AdminReels'),
+  trending: lazyEl(media, 'AdminTrending'), enquiries: lazyEl(media, 'AdminEnquiries'), sample: lazyEl(media, 'AdminSample'), subscribers: lazyEl(media, 'AdminSubscribers'),
 };
 
 // /admin opens the first page of the sidebar that this staff member is allowed to see (set by the owner in POS Settings → Staff access).
@@ -59,8 +57,7 @@ function AdminHome() {
 let adminWarm = false;
 function warmAdmin() {
   if (adminWarm) return; adminWarm = true;
-  const go = () => [store, media, more, () => import('./pages/AdminPos'), () => import('./pages/InvoicePage'), () => import('./pages/AdminDelivery'),
-    () => import('./pages/StitchDesigns'), () => import('./pages/StitchPages'), () => import('./pages/AdminStitching')].reduce((p, f) => p.then(() => f()).catch(() => {}), Promise.resolve());
+  const go = () => [store, media, more, () => import('./pages/AdminPos'), () => import('./pages/InvoicePage'), () => import('./pages/AdminDelivery'),].reduce((p, f) => p.then(() => f()).catch(() => {}), Promise.resolve());
   (window.requestIdleCallback || (f => setTimeout(f, 1200)))(go, { timeout: 2500 });
 }
 
@@ -104,22 +101,16 @@ export default function App() {
           <Route path="/admin/reels" element={A.reels} />
           <Route path="/admin/settings" element={<Navigate to="/admin/billing/settings" replace />} />
           <Route path="/admin/delivery" element={A.delivery} />
-          <Route path="/admin/stitching/designs" element={A.designs} />
           <Route path="/admin/products" element={<Navigate to="/admin/billing/inventory" replace />} />
-          <Route path="/admin/storefront" element={<Navigate to="/admin/orders" replace />} />
+          <Route path="/admin/storefront" element={<Navigate to="/admin/categories" replace />} />
+          <Route path="/admin/stitching/*" element={<Navigate to="/admin/billing/measurements" replace />} />
           <Route path="/admin/trending" element={A.trending} />
           <Route path="/admin/site-text" element={<Navigate to="/admin/orders" replace />} />
           <Route path="/admin/enquiries" element={A.enquiries} />
+          <Route path="/admin/subscribers" element={A.subscribers} />
           <Route path="/admin/sample" element={A.sample} />
           <Route path="/invoice/:token" element={A.invoice} />
           <Route path="/coupon/:code" element={A.coupon} />
-          <Route path="/admin/stitching" element={<Navigate to="/admin/billing/analytics?tab=stitching" replace />} />
-          <Route path="/admin/stitching/orders" element={<Navigate to="/admin/billing/measurements" replace />} />
-          <Route path="/admin/stitching/reports" element={<Navigate to="/admin/billing/analytics?tab=stitching" replace />} />
-          <Route path="/admin/stitching/print/:id" element={A.stitchPrint} />
-          <Route path="/admin/stitching/orders/new" element={A.stitchNew} />
-          <Route path="/admin/stitching/orders/:id" element={A.stitchDetail} />
-          <Route path="/admin/stitching/:tab" element={A.stitch} />
           <Route path="/admin/billing" element={A.pos} />
           <Route path="/admin/billing/:tab" element={A.pos} />
           <Route path="/about" element={<About />} />

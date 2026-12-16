@@ -27,7 +27,7 @@ test('advance orders: book with a deposit (no stock taken), then collect the bal
   assert.equal((await o('POST', '/admin/pos/advances', { ...body, items: [{ variantId: v.variantId, qty: before + 5 }] })).status, 409, 'not enough stock at booking');
   const adv = await o('POST', '/admin/pos/advances', body);
   assert.equal(adv.status, 201, JSON.stringify(adv.body)); const a = adv.body;
-  assert.match(a.code, /^DEP-\d{8}-\d{4}$/); assert.equal(a.status, 'pending'); assert.equal(a.balance, a.total - 100000); assert.equal(a.items.length, 2);
+  assert.match(a.code, /^DEP-\d{4}-\d{5}$/); assert.equal(a.status, 'pending'); assert.equal(a.balance, a.total - 100000); assert.equal(a.items.length, 2);
   assert.equal(await stockOf(v.variantId), before, 'booking does not take stock');
   assert.ok((await o('GET', '/admin/pos/advances?status=pending')).body.some(x => x.code === a.code));
   assert.equal((await o('GET', '/admin/pos/sales')).body.length, (await o('GET', '/admin/pos/sales')).body.length);
@@ -136,4 +136,41 @@ test('advance orders: split deposit and split balance show on the bill; stock is
   // the public invoice link carries the same breakdown
   const pub = await client()('GET', `/invoice/${s.shareToken}`);
   assert.deepEqual(pub.body.sale.advance.balanceSplit, split);
+});
+
+test('advance orders with a coupon: the code is kept (receipt and final bill), its use is counted once, and freed on cancel', async () => {
+  const o = client(); await o('POST', '/auth/login', { email: 'owner@test.dev', password: 'OwnerPass123!' });
+  assert.equal((await o('POST', '/admin/pos/coupons', { code: 'ADV10', discountType: 'percent', discountValue: 10 })).status, 201);
+  const used = async () => (await db.query("SELECT used_count AS n FROM pos_coupons WHERE code = 'ADV10'")).rows[0].n;
+  const body = { items: [{ name: 'Lehenga stitching', price: 1000000, qty: 1 }], customerName: 'Lalith', customerPhone: '89253 06434', couponCode: 'adv10', deposit: 100000, depositMode: 'card' };
+  assert.equal((await o('POST', '/admin/pos/advances', { ...body, couponCode: 'NOPE' })).status, 400, 'an unknown coupon is refused');
+  const a = (await o('POST', '/admin/pos/advances', body)).body;
+  assert.equal(a.couponCode, 'ADV10'); assert.equal(a.discount, 100000); assert.equal(a.discountType, 'percent'); assert.equal(a.total, 900000);
+  assert.equal(await used(), 1, 'counted at booking');
+  const fin = await o('POST', `/admin/pos/advances/${a.code}/finalize`, { balanceMode: 'cash' });
+  assert.equal(fin.status, 200, JSON.stringify(fin.body));
+  assert.equal(fin.body.sale.couponCode, 'ADV10', 'the final bill shows the coupon'); assert.equal(fin.body.sale.total, 900000);
+  assert.equal(await used(), 1, 'not counted a second time when billed');
+  const b = (await o('POST', '/admin/pos/advances', body)).body; assert.equal(await used(), 2);
+  assert.equal((await o('PATCH', `/admin/pos/advances/${b.code}/status`, { status: 'cancelled' })).status, 200);
+  assert.equal(await used(), 1, 'a cancelled order frees its coupon use');
+});
+
+test('money left per payment mode: bills and open deposits in, refunds and expenses out', async () => {
+  const o = client(); await o('POST', '/auth/login', { email: 'owner@test.dev', password: 'OwnerPass123!' });
+  const left = async () => (await o('GET', '/admin/pos/mode-balances')).body;
+  const a = await left();
+  const sale = await o('POST', '/admin/pos/sales', { idempotencyKey: 'mode-balance-1', channel: 'retail', items: [{ name: 'Saree', price: 100000, qty: 1 }], isGst: false, paymentMode: 'split', payments: { cash: 60000, upi: 40000, card: 0 } });
+  assert.equal(sale.status, 201, JSON.stringify(sale.body));
+  const adv = await o('POST', '/admin/pos/advances', { items: [{ name: 'Blouse', price: 50000, qty: 1 }], customerName: 'Asha', customerPhone: '9000033333', isGst: false, deposit: 20000, depositMode: 'card' });
+  assert.equal(adv.status, 201, JSON.stringify(adv.body));
+  assert.equal((await o('POST', '/admin/pos/expenses', { title: 'Tea', amount: 15000, paymentMode: 'cash', subtract: false })).status, 201);
+  const b = await left();
+  assert.deepEqual([b.cash - a.cash, b.upi - a.upi, b.card - a.card], [45000, 40000, 20000]);
+  const it = (await o('GET', '/admin/pos/sales/' + sale.body.invoiceNo)).body; const item = (it.sale || it).items[0];
+  const ret = await o('POST', `/admin/pos/sales/${sale.body.invoiceNo}/returns`, { items: [{ itemId: item.id, qty: 1 }], refundMode: 'cash', approval: { approved: true } });
+  assert.ok(ret.status < 300, JSON.stringify(ret.body));
+  assert.equal((await left()).cash, b.cash - 100000);
+  assert.equal((await o('POST', `/admin/pos/advances/${adv.body.code}/finalize`, { balanceMode: 'cash' })).status < 300, true);
+  const c = await left(); assert.deepEqual([c.cash, c.card], [b.cash - 100000 + 30000, b.card], 'a billed deposit is counted once');
 });

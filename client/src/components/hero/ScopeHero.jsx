@@ -13,7 +13,6 @@ import { useSiteText } from '../../lib/siteText';
 
 const EASE = [0.22, 1, 0.36, 1];
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-const WORD = ['S', 'C', 'O', 'P', 'E', ' ', '1', '3'];
 
 // Editorial hero set like a quiet studio: a pale ice-blue disc and fine rings behind the model, architectural slabs
 // standing on a floor, a slow beam of light, a halftone dot patch and a faint floor reflection. The giant SCOPE 13
@@ -77,9 +76,7 @@ export default function ScopeHero() {
 
       <h1 className="s13-h-word" aria-label="SCOPE 13. A new era of everyday style.">
         <motion.span className="s13-h-word-in" style={{ x: wordX, y: wordY }} aria-hidden="true">
-          {WORD.map((l, i) => (
-            <span className="s13-h-mask" key={i}><motion.span initial={{ y: '105%' }} animate={show || reduced ? { y: '0%' } : undefined} transition={{ duration: 1.2, delay: 0.15 + i * 0.06, ease: EASE }}>{l === ' ' ? ' ' : l}</motion.span></span>
-          ))}
+          <span className="s13-h-mask"><motion.img className="s13-h-logo" src="/images/scope13-wordmark.webp" alt="" width="1358" height="686" initial={{ y: '14%', opacity: 0 }} animate={show || reduced ? { y: '0%', opacity: 1 } : undefined} transition={{ duration: 1.2, delay: 0.15, ease: EASE }} /></span>
         </motion.span>
       </h1>
 

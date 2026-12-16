@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ExportCsv from '../components/ExportCsv';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
@@ -6,15 +7,14 @@ import { inr } from '../lib/format';
 import { waLink } from '../lib/contact';
 import { useApp } from '../context/App';
 import { BarcodeScannerInput, AssignBarcodeModal } from '../components/barcode/scanner';
-import AdminShell, { Icon } from '../components/AdminShell';
+import AdminShell, { Icon, TitleActions } from '../components/AdminShell';
 import Modal from '../components/Modal';
 import CatalogPicker from '../components/CatalogPicker';
 import MeasureModal, { measureSummary } from '../components/MeasureModal';
 import { billMessage } from '../lib/waMessage';
 import LogoCard from '../components/LogoCard';
 import PosInventory from './PosInventory';
-import { StitchingTab } from './StitchPages';
-import { LoginPasswordCard, StockAlertsCard } from '../components/PosSettingsParts';
+import { StockAlertsCard } from '../components/PosSettingsParts';
 import PosExpenses from './PosExpenses';
 import PosCoupons from './PosCoupons';
 import PosMeasurements from './PosMeasurements';
@@ -33,7 +33,8 @@ import { useStaffAccess } from '../lib/staffAccess';
 const toPaise = s => { const n = Math.round(parseFloat(String(s || '').replace(/,/g, '')) * 100); return Number.isFinite(n) && n > 0 ? n : 0 };
 const rupees = p => (p / 100).toFixed(2).replace(/\.00$/, '');
 const dmy = d => d ? d.split('-').reverse().join('-') : '';
-const k = p => p >= 10000000 ? `₹${(p / 10000000).toFixed(1).replace(/\.0$/, '')}Cr` : p >= 100000 ? `₹${(p / 10000000 * 100).toFixed(1).replace(/\.0$/, '')}L` : p >= 100000 / 100 ? `₹${(p / 100000).toFixed(1).replace(/\.0$/, '')}k`.replace(/^₹0\./, '₹0.') : `₹${Math.round(p / 100)}`;
+// Short rupee amounts for charts (input in paise): ₹850 · ₹56.3k · ₹2.1L · ₹1.2Cr.
+const k = p => { const r = (p || 0) / 100, f = (v, u) => `₹${v.toFixed(1).replace(/\.0$/, '')}${u}`; return r >= 1e7 ? f(r / 1e7, 'Cr') : r >= 1e5 ? f(r / 1e5, 'L') : r >= 1e3 ? f(r / 1e3, 'k') : `₹${Math.round(r)}` };
 const MODES = [['cash', 'Cash'], ['upi', 'GPay / UPI'], ['card', 'Card'], ['split', 'Split']];
 const MODE_LABEL = { cash: 'Cash', upi: 'GPay / UPI', card: 'Card', split: 'Split' };
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `k-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -118,10 +119,10 @@ function Billing({ channel, shop, onSale, onAdvance }) {
   const { toast } = useApp();
   const ws = channel === 'wholesale';
   const [q, setQ] = useState(''); const [results, setResults] = useState(null); const [searching, setSearching] = useState(false);
-  const [lines, setLines] = useState(ws ? [blankCustom()] : []);
+  const [topSlot, setTopSlot] = useState(null); useEffect(() => setTopSlot(document.querySelector('.dpos-titlebar')), []);
+  const [lines, setLines] = useState(() => [blankCustom()]); // always one empty row ready to type in
   const [measureFor, setMeasureFor] = useState(null); // key of the service line whose Measurements window is open
   const [wsItems, setWsItems] = useState([]);
-  useEffect(() => { try { const x = JSON.parse(sessionStorage.getItem('dhanya.exchange') || 'null'); if (x) { sessionStorage.removeItem('dhanya.exchange'); setCust(c => ({ ...c, name: x.name, phone: x.phone })); setNotes(x.note) } } catch { /* ignore */ } }, []); // eslint-disable-line
   const [cust, setCust] = useState({ name: '', phone: '', dob: '', address: '' }); const [billDate, setBillDate] = useState(todayStr()); const [source, setSource] = useState('offline');
   const [inclusive, setInclusive] = useState(() => { try { return localStorage.getItem('dhanya.gstIncl') !== '0' } catch { return true } }); const [isGst, setIsGst] = useState(false); const gstTouched = useRef(false); const [gstRate, setGstRate] = useState('item');
   const [disc, setDisc] = useState({ type: 'fixed', value: '' });
@@ -182,6 +183,16 @@ function Billing({ channel, shop, onSale, onAdvance }) {
   // A new idempotency key is used whenever the bill changes; an unchanged retry (e.g. after a network drop) reuses it, so it can never double-bill.
   useEffect(() => { key.current = null }, [body]);
 
+  // customer suggestions: type a name or a mobile number, pick a match and the other details fill in
+  const [sugg, setSugg] = useState({ field: null, list: [] }); const suggTimer = useRef();
+  const suggest = (field, value) => {
+    clearTimeout(suggTimer.current);
+    const q = field === 'phone' ? value.replace(/\D/g, '') : value.trim();
+    if ((field === 'phone' && q.length < 3) || (field === 'name' && q.length < 2)) { setSugg({ field: null, list: [] }); return }
+    suggTimer.current = setTimeout(() => api('/admin/pos/customers?q=' + encodeURIComponent(q)).then(r => setSugg({ field, list: (r || []).slice(0, 6) })).catch(() => setSugg({ field: null, list: [] })), 180);
+  };
+  const pickCust = c => { setCust(x => ({ ...x, name: c.name || x.name, phone: c.phone || x.phone, dob: c.dob || x.dob || '', address: c.address || x.address })); setSugg({ field: null, list: [] }) };
+  const suggBox = field => sugg.field === field && sugg.list.length > 0 && <ul className="cust-sugg" role="listbox" aria-label="Matching customers">{sugg.list.map(c => <li key={c.id}><button type="button" role="option" onMouseDown={e => e.preventDefault()} onClick={() => pickCust(c)}><b>{c.name || 'Customer'}</b><span>{c.phone}{c.bills ? ` · ${c.bills} bill${c.bills === 1 ? '' : 's'}` : ''}</span></button></li>)}</ul>;
   const lookup = async () => {
     if (cust.phone.replace(/\D/g, '').length < 10) return;
     try { const c = await api('/admin/pos/customers/lookup?phone=' + encodeURIComponent(cust.phone)); if (c) setCust(x => ({ ...x, name: x.name || c.name, dob: x.dob || c.dob || '' })) } catch { /* optional convenience */ }
@@ -194,7 +205,7 @@ function Billing({ channel, shop, onSale, onAdvance }) {
   // Everything ticked in the Catalog window goes onto the bill at once; quantities add to lines already there.
   const addMany = picks => {
     setLines(ls => {
-      let next = [...ls];
+      let next = ls.filter(l => !(l.custom && !l.name.trim() && !l.priceStr && !l.chargeFor)); // the empty typing row makes way
       for (const { v, qty } of picks) {
         const i = next.findIndex(l => l.variantId === v.variantId);
         if (i >= 0) next = next.map((l, n) => n === i ? { ...l, qty: Math.min(l.qty + qty, v.stock) } : l);
@@ -221,7 +232,7 @@ function Billing({ channel, shop, onSale, onAdvance }) {
     catch (e) { setCoupon(null); setCouponMsg({ ok: false, t: e.message }) }
   };
   const clearOrder = () => {
-    setLines(ws ? [blankCustom()] : []); setCust({ name: '', phone: '', dob: '', address: '' }); setBillDate(todayStr()); setSource('offline'); setDisc({ type: 'fixed', value: '' }); setCoupon(null); setCouponIn(''); setCouponMsg();
+    setLines([blankCustom()]); setCust({ name: '', phone: '', dob: '', address: '' }); setBillDate(todayStr()); setSource('offline'); setDisc({ type: 'fixed', value: '' }); setCoupon(null); setCouponIn(''); setCouponMsg();
     setDelivery(''); setTendered(''); touched.current = {}; setSplit({ cash: '', upi: '', card: '' }); setRef(''); setNotes(''); key.current = null; setErr();
   };
 
@@ -249,7 +260,7 @@ function Billing({ channel, shop, onSale, onAdvance }) {
   const saveAdvance = async ({ deposit, depositMode, depositSplit, deliveryDate, notes: n }) => {
     const note = [n, notes.trim()].filter(Boolean).join(' · ');
     const adv = await api('/admin/pos/advances', { method: 'POST', body: { items: body.items, ...(body.customerDob ? { customerDob: body.customerDob } : {}), customerName: body.customerName, customerPhone: body.customerPhone, customerAddress: body.customerAddress,
-      isGst, gstInclusive: isGst && inclusive, ...(flat != null ? { gstRate: flat } : {}), discountType, discountValue, deliveryFee, deposit, depositMode, ...(depositSplit ? { depositSplit } : {}), ...(deliveryDate ? { deliveryDate } : {}), ...(note ? { notes: note } : {}) } });
+      isGst, gstInclusive: isGst && inclusive, ...(flat != null ? { gstRate: flat } : {}), ...(coupon ? { couponCode: coupon.code } : { discountType, discountValue }), deliveryFee, deposit, depositMode, ...(depositSplit ? { depositSplit } : {}), ...(deliveryDate ? { deliveryDate } : {}), ...(note ? { notes: note } : {}) } });
     setAdvOpen(false); clearOrder(); onAdvance(adv);
   };
 
@@ -258,47 +269,51 @@ function Billing({ channel, shop, onSale, onAdvance }) {
     <div className={`dpos-line ${pulse.includes(l.variantId) ? 'dpos-flash' : ''}`} key={l.key}>
       {l.custom ? (
         <div className="dpos-grid ln-cols">
-          <input aria-label="Item name or description" placeholder={l.service ? 'Service (alteration, stitching…)' : 'Item name / description…'} list={ws ? 'dpos-ws-list' : undefined} value={l.name} onChange={e => patch(l.key, { name: e.target.value })} />
-          <input aria-label="Price in rupees" inputMode="decimal" placeholder="Price ₹" value={l.priceStr} onChange={e => patch(l.key, { priceStr: e.target.value })} />
-          {isGst && <select aria-label="GST rate" value={l.taxRate} onChange={e => patch(l.key, { taxRate: +e.target.value })}>{GST_RATES.map(r => <option key={r} value={r}>{r}% GST</option>)}</select>}
+          <div className="ln-namecat"><input aria-label="Item name or description" placeholder={l.service ? 'Service (alteration, stitching…)' : 'Item name…'} list={ws ? 'dpos-ws-list' : undefined} value={l.name} onChange={e => patch(l.key, { name: e.target.value })} />
+            {!ws && !l.name && !l.chargeFor && <button type="button" className="ln-cat" onClick={() => setCatOpen(true)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg>CATALOG</button>}</div>
+          <input aria-label="Price in rupees" inputMode="decimal" placeholder="0" value={l.priceStr} onChange={e => patch(l.key, { priceStr: e.target.value })} />
+          {<select aria-label="GST rate" title={isGst ? undefined : "Picking a GST rate switches this bill to a GST invoice"} value={l.taxRate} onChange={e => { patch(l.key, { taxRate: +e.target.value }); if (!isGst) { gstTouched.current = true; setIsGst(true) } }}>{GST_RATES.map(r => <option key={r} value={r}>{r}% GST</option>)}</select>}
         </div>
       ) : (
-        <div className="dpos-catline ln-cols"><div className="ln-name"><b>{l.name}</b><div className="muted small">{l.detail}{l.sku ? ` · ${l.sku}` : ''} · {l.stock} in stock</div></div><span className="ln-price">{inr(l.price)}</span>{isGst && <select className="dpos-ln-gst" aria-label={`GST rate for ${l.name}`} value={l.taxRate ?? 0} onChange={e => patch(l.key, { taxRate: +e.target.value })}>{GST_RATES.map(r => <option key={r} value={r}>{r}% GST</option>)}</select>}</div>
+        <div className="dpos-catline ln-cols"><div className="ln-name"><b>{l.name}</b><div className="ln-meta">{l.detail && <span className="ln-chip">{l.detail}</span>}<span className={`ln-chip ${l.stock < 3 ? 'low' : 'ok'}`}>{l.stock} in stock</span></div>{l.sku && <div className="ln-sku" title={l.sku}>{l.sku}</div>}</div><span className="ln-price">{inr(l.price)}</span>{<select className="dpos-ln-gst" title={isGst ? undefined : "Picking a GST rate switches this bill to a GST invoice"} aria-label={`GST rate for ${l.name}`} value={l.taxRate ?? 0} onChange={e => { patch(l.key, { taxRate: +e.target.value }); if (!isGst) { gstTouched.current = true; setIsGst(true) } }}>{GST_RATES.map(r => <option key={r} value={r}>{r}% GST</option>)}</select>}</div>
       )}
       {l.measure && <div className="msr-line"><span className="msr-sum">{measureSummary(l.measure)}</span></div>}
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifySelf: 'end' }}>
+      <div className="ln-end">
         <div className="dpos-qty"><button aria-label="Decrease quantity" onClick={() => setQty(l, l.qty - 1)}>−</button>
           <input aria-label="Quantity" inputMode="numeric" value={l.qty} onChange={e => setQty(l, +e.target.value)} /><button aria-label="Increase quantity" onClick={() => setQty(l, l.qty + 1)}>+</button></div>
-        {!ws && <button type="button" className={`bp-ruler ${l.measure ? 'on' : ''}`} title={l.measure ? 'Measurements added: click to edit' : 'Add measurements (stitching)'} aria-label={l.measure ? 'Edit measurements' : 'Add measurements'} onClick={() => setMeasureFor(l.key)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21z" /><path d="M7 13l2 2M10 10l2 2M13 7l2 2" /></svg>{l.measure && <i aria-hidden="true">✓</i>}</button>}
-        <button className="bp-trash" aria-label="Remove item" onClick={() => ws && lines.length === 1 ? setLines([blankCustom()]) : drop(l.key)}><Icon n="trash" size={20} /></button>
+        <div className="ln-acts">{!ws && <button type="button" className={`bp-ruler ${l.measure ? 'on' : ''}`} title={l.measure ? 'Measurements added: click to edit' : 'Add measurements (stitching)'} aria-label={l.measure ? 'Edit measurements' : 'Add measurements'} onClick={() => setMeasureFor(l.key)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21z" /><path d="M7 13l2 2M10 10l2 2M13 7l2 2" /></svg>{l.measure && <i aria-hidden="true">✓</i>}</button>}
+        <button className="bp-trash" aria-label="Remove item" onClick={() => lines.length === 1 ? setLines([blankCustom()]) : drop(l.key)}><Icon n="trash" size={20} /></button></div>
       </div>
     </div>));
 
+  const srcSwitch = !ws && topSlot && createPortal(
+    <div className="dpos-head-r tslot">    <div className="bp-src" role="group" aria-label="Order source">{[['offline', 'OFFLINE (POS)'], ['online', 'ONLINE ORDER']].map(([v, l]) => <button key={v} type="button" className={source === v ? 'on' : ''} aria-pressed={source === v} onClick={() => setSource(v)}><i aria-hidden="true" />{l}</button>)}</div></div>, topSlot);
   return (
     <div className="bpw">
+      {srcSwitch}
     <div className="dpos-bill">
       {added && <div className="dpos-added" role="status">✓ {added.t}</div>}
       <div className="dpos-col">
         <section className="dpos-card bp-cust"><h2><Icon n="user" size={20} />Customer details</h2>
           <div className="dpos-grid">
-            <label className="f">Customer name<input value={cust.name} onChange={e => setCust({ ...cust, name: e.target.value })} placeholder="Walk-in customer" autoComplete="off" /></label>
-            <label className="f">Mobile number (WhatsApp)<input value={cust.phone} inputMode="tel" onChange={e => setCust({ ...cust, phone: e.target.value })} onBlur={lookup} placeholder="Enter 10-digit number" autoComplete="off" /></label>
-            <label className="f">Bill date · custom / past<input type="date" max={todayStr()} value={billDate} onChange={e => setBillDate(e.target.value || todayStr())} /></label>
+            <label className="f cust-f">Customer name<input name="dhanya-cust-name" value={cust.name} onChange={e => { setCust({ ...cust, name: e.target.value }); suggest('name', e.target.value) }} onBlur={() => setTimeout(() => setSugg({ field: null, list: [] }), 120)} onKeyDown={e => e.key === 'Escape' && setSugg({ field: null, list: [] })} placeholder="Walk-in customer" autoComplete="off" />{suggBox('name')}</label>
+            <label className="f cust-f">Mobile number (WhatsApp)<input name="dhanya-cust-phone" value={cust.phone} inputMode="tel" onChange={e => { setCust({ ...cust, phone: e.target.value }); suggest('phone', e.target.value) }} onBlur={() => { setTimeout(() => setSugg({ field: null, list: [] }), 120); lookup() }} onKeyDown={e => e.key === 'Escape' && setSugg({ field: null, list: [] })} placeholder="Enter 10-digit number" autoComplete="off" />{suggBox('phone')}</label>
+            <label className="f bp-date"><span className="bp-dl"><Icon n="calendar" size={13} />Bill date<em>Custom / past</em></span><input type="date" max={todayStr()} value={billDate} onChange={e => setBillDate(e.target.value || todayStr())} /></label>
             {!ws && <label className="f">Date of birth (for birthday offers)<input type="date" max={todayStr()} value={cust.dob} onChange={e => setCust({ ...cust, dob: e.target.value })} />{cust.dob && cust.phone.replace(/\D/g, '').length < 10 && <small className="dpos-warn">Add the 10-digit mobile number too, so the birthday is saved to the Date of Birth panel.</small>}</label>}
             <label className="f bp-addr" style={{ gridColumn: ws ? '1 / -1' : 'span 2' }}>Customer address (optional)<input value={cust.address} maxLength={300} onChange={e => setCust({ ...cust, address: e.target.value })} placeholder="Enter full address" /></label>
           </div>
         </section>
 
-        <section className="dpos-card">
-          <div className="dpos-head" style={{ marginBottom: 6 }}><h2 style={{ marginBottom: 0 }}><Icon n="orders" size={20} />Order items</h2>
+        <section className="dpos-card bp-items">
+          <div className="dpos-head" style={{ marginBottom: 6 }}><h2 style={{ marginBottom: 0 }}><Icon n="billing" size={20} />Order items</h2>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button className="dpos-btn ghost sm" onClick={clearOrder}><Icon n="trash" size={14} /> Clear Order</button>
-              {!ws && <button className="dpos-btn sm" onClick={() => setCatOpen(true)}>☰ Catalog</button>}
-              <button className="dpos-btn ghost sm" onClick={() => setLines(ls => [...ls, blankCustom()])}>+ Add {ws ? 'Item' : 'Custom Item'}</button></div></div>
+              <button className="bp-hb" onClick={clearOrder}><Icon n="trash" size={15} />CLEAR ORDER</button>
+              {!ws && <button className="bp-hb" onClick={() => setCatOpen(true)}><Icon n="box" size={15} />FROM CATALOG</button>}
+              <button className="bp-hb tint" onClick={() => setLines(ls => [...ls, blankCustom()])}><Icon n="plus" size={15} />ADD {ws ? 'ITEM' : 'CUSTOM ITEM'}</button></div></div>
           {!ws && <BarcodeScannerInput onItem={it => { add(it); setPulse([it.variantId]); setTimeout(() => setPulse([]), 1700) }} onUnknown={setUnknownCode} />}
           {unknownCode && <AssignBarcodeModal code={unknownCode} onClose={() => setUnknownCode(null)} onDone={v => add({ ...v, variantId: v.variantId })} />}
           {ws && <datalist id="dpos-ws-list">{wsItems.map(i => <option key={i.id} value={[i.code, i.company, i.colour].filter(Boolean).join(' · ')} />)}</datalist>}
-          {lines.length ? <div className={`dpos-lines ${isGst ? 'gst' : ''}`}><div className="dpos-lh"><span>ITEM NAME / DESCRIPTION</span><span>PRICE (₹)</span>{isGst && <span>GST</span>}<span>QTY</span></div>{lineEls}</div> : <Empty>{ws ? 'No items yet.' : 'No items yet. Press Catalog to pick products, or add a service or custom item.'}</Empty>}
+          {lines.length ? <div className={`dpos-lines bp-lines gst ${isGst ? '' : 'gst-off'}`}><div className="dpos-lh"><span>ITEM NAME / DESCRIPTION</span><span>PRICE (₹)</span><span>GST</span><span>QTY</span><span /></div>{lineEls}</div> : <Empty>{ws ? 'No items yet.' : 'No items yet. Press Catalog to pick products, or add a service or custom item.'}</Empty>}
           {catOpen && <CatalogPicker onClose={() => setCatOpen(false)} onPick={addMany} />}
           {measureLine && <MeasureModal value={measureLine.measure} charge={lines.find(x => x.chargeFor === measureLine.key)?.priceStr || ''} onClose={() => setMeasureFor(null)} onSave={(m, charge) => {
             // the extra stitching charge is its own bill line, linked to the item it is for
@@ -314,38 +329,41 @@ function Billing({ channel, shop, onSale, onAdvance }) {
       </div>
 
       <div className="dpos-col dpos-sticky">
-        <section className="dpos-card bp-sum"><div className="dpos-head" style={{ marginBottom: 10 }}><h2 style={{ marginBottom: 0 }}><Icon n="orders" size={20} />Current order{lines.length > 0 && <b key={added?.id ?? 0} className="dpos-count">{lines.reduce((a, l) => a + l.qty, 0)}</b>}</h2>
-</div>
-          <div className="bp-source"><span>SOURCE</span><span className="dpos-pill">{ws ? 'Wholesale' : 'Offline'}</span></div>
-          <p className="muted small" style={{ fontWeight: 800, letterSpacing: '.1em', margin: '0 0 6px' }}>MANUAL DISCOUNT</p>
-          <div className="dpos-grid" style={{ gridTemplateColumns: '110px 1fr', marginBottom: 12 }}>
-            <select aria-label="Discount type" value={disc.type} disabled={!!coupon} onChange={e => setDisc({ ...disc, type: e.target.value })}><option value="fixed">₹</option><option value="percent">%</option></select>
-            <input inputMode="decimal" disabled={!!coupon} value={disc.value} onChange={e => setDisc({ ...disc, value: e.target.value })} placeholder="0" aria-label="Discount value" style={{ textAlign: 'right' }} />
+        <section className="dpos-card bp-sum"><div className="dpos-head" style={{ marginBottom: 10 }}><h2 style={{ marginBottom: 0 }}><Icon n="orders" size={20} />Current order{priced.length > 0 && <b key={added?.id ?? 0} className="dpos-count">{priced.reduce((a, l) => a + l.qty, 0)}</b>}</h2>
+<span className="bp-live"><i />{ws ? 'WHOLESALE' : source === 'online' ? 'ONLINE ORDER' : 'OFFLINE (POS)'}</span></div>
+          <div className="bp-summary">
+            <div className="bp-srow"><span>SOURCE</span><span className="bp-tag">{ws ? 'WHOLESALE' : source === 'online' ? 'ONLINE' : 'OFFLINE'}</span></div>
+            <div className="bp-srow"><span>CUSTOMER</span><b>{cust.name.trim() || '—'}</b></div>
+            <div className="bp-srow"><span>PHONE</span><b>{cust.phone.trim() || '—'}</b></div>
+            <div className="bp-sitems">{priced.length ? priced.map((l, n) => <div key={n}><span>{l.name || 'Item'} <small>× {l.qty}</small></span><b>{inr(l.price * l.qty)}</b></div>) : <em>No items added yet</em>}</div>
           </div>
-          {!ws && <div style={{ marginBottom: 12 }}>
+          <div className="bp-disc">
+            <div><p className="bp-l">MANUAL DISCOUNT</p>
+          <div className="bp-disc-in">
+            <span className="bp-unit" role="radiogroup" aria-label="Discount type">{[['fixed', '₹'], ['percent', '%']].map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={disc.type === v} className={disc.type === v ? 'on' : ''} disabled={!!coupon} onClick={() => setDisc({ ...disc, type: v })}>{l}</button>)}</span>
+            <input inputMode="decimal" disabled={!!coupon} value={disc.value} onChange={e => setDisc({ ...disc, value: e.target.value })} placeholder="0" aria-label="Discount value" style={{ textAlign: 'right' }} />
+          </div></div>
+          {!ws && <div className="bp-coupon"><p className="bp-l">COUPON</p>
             <div style={{ display: 'flex', gap: 8 }}><input value={couponIn} onChange={e => setCouponIn(e.target.value.toUpperCase())} placeholder="Coupon code" aria-label="Coupon code" disabled={!!coupon} />
               {coupon ? <button className="dpos-btn ghost sm" onClick={() => { setCoupon(null); setCouponMsg(); setCouponIn('') }}>Remove</button> : <button className="dpos-btn sm" disabled={!couponIn.trim()} onClick={applyCoupon}>Apply</button>}</div>
             {couponMsg && <p className={couponMsg.ok ? 'dpos-ok' : 'dpos-err'} style={{ marginTop: 8 }}>{couponMsg.t}</p>}
           </div>}
-          <label className="f" style={{ marginBottom: 16 }}>Note (optional)<input value={notes} onChange={e => setNotes(e.target.value)} maxLength={500} placeholder="Shown on the bill" /></label>
+          </div>
+          <label className="f bp-note">Note (optional)<input value={notes} onChange={e => setNotes(e.target.value)} maxLength={500} placeholder="Shown on the bill" /></label>
           <div className="dpos-ledger">
-            <div className="dpos-lrow"><span>Subtotal ({priced.reduce((t, l) => t + l.qty, 0)} items) {isGst && <small className="dpos-excl">EXCL. GST</small>}</span><b>{inr(bill.subtotal)}</b></div>
-            {bill.discount > 0 && <div className="dpos-lrow"><span>Discount</span><span>− {inr(bill.discount)}</span></div>}
             <div className="dpos-lrow"><span>Delivery</span><input aria-label="Delivery charge in rupees" inputMode="decimal" value={delivery} onChange={e => setDelivery(e.target.value)} placeholder="0" /></div>
             {(shop?.deliveryPresets || []).length > 0 && <div className="dpos-lrow"><span className="muted small">Quick pick</span><select aria-label="Delivery quick pick" value="" onChange={e => e.target.value !== '' && setDelivery(rupees(+e.target.value))}><option value="">Choose…</option>{shop.deliveryPresets.map((p, i) => <option key={i} value={p.fee}>{p.name} · {inr(p.fee)}</option>)}</select></div>}
           </div>
           <div className="dpos-two" role="radiogroup" aria-label="Invoice type">
             <button role="radio" aria-checked={!isGst} className={!isGst ? 'on' : ''} onClick={() => { gstTouched.current = true; setIsGst(false) }}>Non-GST bill</button>
             <button role="radio" aria-checked={isGst} className={isGst ? 'on' : ''} onClick={() => { gstTouched.current = true; setIsGst(true) }}>GST invoice</button></div>
-          {isGst && <>
-            <label className="dpos-incl"><input type="checkbox" checked={inclusive} onChange={e => { setInclusive(e.target.checked); try { localStorage.setItem('dhanya.gstIncl', e.target.checked ? '1' : '0') } catch { /* ignore */ } }} /> <span>Prices include GST <small>(as entered on the product)</small></span></label>
-            <div className="dpos-gstrow"><b>GST <small>({inclusive ? 'INCLUDED' : '+ ADDED'})</small></b>
-              <label className="dpos-pct"><input aria-label="GST percentage for the whole bill" inputMode="numeric" value={gstRate === 'item' ? '' : gstRate} placeholder="item" onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 2); setGstRate(v === '' ? 'item' : String(Math.min(28, +v))) }} /> %</label>
-              <b className="acc">{inr(bill.tax)}</b></div>
-            <p className="sub" style={{ margin: '6px 0 0' }}>{gstRate === 'item' ? 'Each item uses its own GST rate. Type a % to charge one rate on the whole bill.' : `${gstRate}% GST on the whole bill. Clear the box to use each item’s own rate.`}{shop?.gstin ? '' : ' Add your GSTIN in Delivery & GST to print it on invoices.'}</p></>}
+          {isGst && <div className="gst-box">
+            <label className="dpos-incl"><input type="checkbox" checked={inclusive} onChange={e => { setInclusive(e.target.checked); try { localStorage.setItem('dhanya.gstIncl', e.target.checked ? '1' : '0') } catch { /* ignore */ } }} /> <span>Prices include GST</span></label>
+            <label className="gst-rate"><span>GST % for whole bill</span><span className="gst-in"><input aria-label="GST percentage for the whole bill" inputMode="numeric" value={gstRate === 'item' ? '' : gstRate} placeholder="Per item" onChange={e => { const v = e.target.value.replace(/\D/g, '').slice(0, 2); setGstRate(v === '' ? 'item' : String(Math.min(28, +v))) }} /><em>%</em></span></label>
+            <p className="gst-hint">{gstRate === 'item' ? 'Each item uses its own GST rate (set beside the item).' : `${gstRate}% on the whole bill. Clear the box to use each item’s rate.`}{shop?.gstin ? '' : ' Add your GSTIN in Delivery & GST to print it on invoices.'}</p></div>}
           {priced.length > 0 && <div className="dpos-bsplit" aria-label="Bill split-up">
             <div><span>Subtotal {isGst ? '(excl. GST)' : ''}</span><b>{inr(bill.subtotal)}</b></div>
-            {bill.discount > 0 && <div><span>Discount</span><b>− {inr(bill.discount)}</b></div>}
+            {bill.discount > 0 && <div><span>{coupon ? `Coupon ${coupon.code}` : 'Manual Discount'}{discountType === 'percent' && discountValue ? ` @ ${discountValue}%` : ''}</span><b>− {inr(bill.discount)}</b></div>}
             {isGst && <div><span>Taxable value</span><b>{inr(bill.subtotal - bill.discount)}</b></div>}
             {isGst && bill.byRate.map(g => { const c = Math.floor(g.tax / 2); return <Fragment key={g.rate}><div className="sub"><span>CGST ({g.rate / 2}%)</span><b>{inr(c)}</b></div><div className="sub"><span>SGST ({g.rate / 2}%)</span><b>{inr(g.tax - c)}</b></div></Fragment> })}
             {isGst && <div><span>Total GST</span><b>{inr(bill.tax)}</b></div>}
@@ -368,15 +386,15 @@ function Billing({ channel, shop, onSale, onAdvance }) {
               <div className="dpos-recv"><span>CHANGE TO RETURN</span><b className="ok">{inr(splitOver)}</b></div></>}
             {mode !== 'cash' && <label className="f" style={{ marginTop: mode === 'split' ? 12 : 0 }}>{mode === 'card' ? 'Slip / approval no.' : 'Transaction ID'} (optional)<input value={ref} onChange={e => setRef(e.target.value)} maxLength={80} /></label>}
           </div>
-          <p className="sub" style={{ margin: '8px 2px 14px' }}>GPay / UPI and card are confirmed by the cashier at the counter; no payment gateway is attached.</p>
+          <p className="sub" style={{ margin: '8px 2px 14px' }}>GPay / UPI and card are confirmed by staff at the counter; no payment gateway is attached.</p>
           <Err>{err}</Err>
           {problem && priced.length > 0 && <p className="sub" role="status" style={{ marginBottom: 10 }}>{problem}</p>}
           <button className="dpos-cta bp-wa" disabled={!!problem || busy} onClick={() => submit('save')}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> {busy ? 'SAVING…' : 'COMPLETE SALE'}</button>
           {!ws && <button className="dpos-cta amber" disabled={!priced.length || busy} onClick={() => setAdvOpen(true)}><ClockI /> SAVE AS ADVANCE ORDER</button>}
         </section>
       </div>
-      <div className="dpos-mbar"><span>{priced.reduce((t, l) => t + l.qty, 0)} items<b>{inr(bill.total)}</b></span>
-        <button className="dpos-cta" onClick={() => document.getElementById('dpos-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>Review &amp; pay</button></div>
+      {priced.length > 0 && <div className="dpos-mbar"><span>{priced.reduce((t, l) => t + l.qty, 0)} items<b>{inr(bill.total)}</b></span>
+        <button className="dpos-cta" onClick={() => document.getElementById('dpos-pay')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>Review &amp; pay</button></div>}
       {advOpen && <AdvanceModal total={bill.total} onClose={() => setAdvOpen(false)} onSave={saveAdvance} />}
     </div>
     </div>
@@ -398,7 +416,7 @@ function BillsTable({ rows, onOpen, empty = 'No bills found.' }) {
   );
 }
 const GST_CHIPS = [['all', 'All bills'], ['gst', 'GST invoices'], ['nongst', 'Non-GST bills']];
-const PAY_CHIPS = [['all', 'All methods'], ['cash', 'Cash'], ['upi', 'GPay / UPI'], ['card', 'Card']];
+const PAY_CHIPS = [['all', 'All methods'], ['cash', 'Cash'], ['upi', 'GPay / UPI'], ['card', 'Card'], ['split', 'Split']];
 const SRC_CHIPS = [['all', 'All channels'], ['offline', 'Offline (POS)'], ['online', 'Online']];
 
 // ============================ analytics ============================
@@ -409,7 +427,7 @@ function Stat({ cls = '', icon, label, value, sub, txt, children, onOpen }) {
 }
 function Chart({ values, labels, cap }) {
   const max = Math.max(1, ...values);
-  return <div className={`dpos-ch ${cap ? 'cap' : ''}`} role="img" aria-label="Revenue chart">{values.map((v, i) => <div className="c" key={i}><div className="col">{v > 0 && <em>{k(v)}</em>}<i style={{ height: `${Math.max(v ? 4 : 0, v / max * 100)}%` }} /></div><span>{labels[i]}</span></div>)}</div>;
+  return <div className={`dpos-ch ${cap ? 'cap' : ''}`} role="img" aria-label="Revenue chart">{values.map((v, i) => <div className="c" key={i}><div className="col"><i style={{ height: `${Math.max(v ? 4 : 0, v / max * 100)}%` }}>{v > 0 && <em>{k(v)}</em>}</i></div><span>{labels[i]}</span></div>)}</div>;
 }
 
 const SearchGlyph = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>;
@@ -484,8 +502,7 @@ function ProductsBoard({ rep }) {
   return (
     <section className="dpos-card">
       <div className="an-head"><h2>Product Sales Leaderboard</h2>
-        <label className="an-search"><SearchGlyph /><span className="sr">Search product</span><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search product…" /></label>
-        <ExportCsv name="product-sales" header={['Rank', 'Product', 'Qty sold', 'Revenue (₹)', 'Market share %']} rows={rows.map(p => [p.rank, p.name, p.qty, (p.revenue / 100).toFixed(2), (p.revenue / total * 100).toFixed(1)])} /></div>
+        <label className="an-search"><SearchGlyph /><span className="sr">Search product</span><input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search product…" /></label></div>
       {!rep ? <Empty>Loading…</Empty> : !all.length ? <Empty>No sales in this period.</Empty> : !rows.length ? <Empty>No product matches.</Empty> : (
         <div className="dpos-tw"><table><thead><tr><th>Rank</th><th>Product name</th><th className="r">Qty sold</th><th className="r">Revenue</th><th>Market share</th></tr></thead>
           <tbody>{rows.map(p => { const pct = p.revenue / total * 100; return (
@@ -508,6 +525,9 @@ function MoneyDetail({ kind, rep, from, to, onClose, goExpenses }) {
         <div><span>− Expenses</span><b className="neg">{inr(rep.expenses)}</b></div>
         <div className="tot"><span>= Net profit</span><b className={rep.net < 0 ? 'neg' : 'pos'}>{inr(rep.net)}</b></div>
       </div>
+      <h4 className="money-h">By payment mode</h4>
+      <div className="dpos-tw"><table><thead><tr><th>Mode</th><th className="r">Sales</th>{rep.reduce && <th className="r">Refunds</th>}<th className="r">Expenses</th><th className="r">Left</th></tr></thead>
+        <tbody>{[['cash', 'Cash'], ['upi', 'GPay / UPI'], ['card', 'Card']].map(([k, l]) => { const m = rep.byMethod?.[k] || {}; const left = (m.amount || 0) - (rep.reduce ? (m.refunded || 0) : 0) - (m.expenses || 0); return <tr key={k}><td><b>{l}</b></td><td className="r">{inr(m.amount || 0)}</td>{rep.reduce && <td className="r">− {inr(m.refunded || 0)}</td>}<td className="r">− {inr(m.expenses || 0)}</td><td className="r"><b>{left < 0 ? `− ${inr(-left)}` : inr(left)}</b></td></tr> })}</tbody></table></div>
       <h4 className="money-h">Spend by category</h4>
       {!cats.length ? <p className="dpos-empty">No expenses in this period.</p> : <ul className="ex-bars">{cats.map(c => <li key={c.category}><span>{c.category}</span><i><u style={{ width: `${c.amount / cats[0].amount * 100}%` }} /></i><b>{inr(c.amount)}</b></li>)}</ul>}
       <h4 className="money-h">Every expense</h4>
@@ -521,7 +541,7 @@ function MoneyDetail({ kind, rep, from, to, onClose, goExpenses }) {
 
 function Analytics({ channel, openInvoice, tick, goExpenses }) {
   const ws = channel === 'wholesale';
-  const [tab, setTab] = useState(() => new URLSearchParams(location.search).get('tab') === 'stitching' ? 'stitching' : 'revenue'); const [gst, setGst] = useState('all'); const [pay, setPay] = useState('all'); const [src, setSrc] = useState('all'); const [per, setPer] = usePeriod('all');
+  const [tab, setTab] = useState('revenue'); const [gst, setGst] = useState('all'); const [pay, setPay] = useState('all'); const [src, setSrc] = useState('all'); const [per, setPer] = usePeriod('all');
   const [rep, setRep] = useState(null); const [bills, setBills] = useState(null); const [err, setErr] = useState(); const [detail, setDetail] = useState(null);
   const today = todayStr();
   const [from, to] = tab === 'today' ? [today, today] : periodRange(per);
@@ -535,28 +555,34 @@ function Analytics({ channel, openInvoice, tick, goExpenses }) {
   const [reduce, setReduce] = useState(() => { try { return localStorage.getItem('dhanya.reduceRefunds') !== '0' } catch { return true } });
   const toggleReduce = on => { setReduce(on); try { localStorage.setItem('dhanya.reduceRefunds', on ? '1' : '0') } catch { /* ignore */ } };
   const netOf = r => r.net + (reduce ? 0 : (r.returned?.total || 0));
+  // money left in each payment mode: its sales, less its refunds (when refunds are reduced) and the expenses paid from it (when subtracted in analytics)
+  const modeNet = (r, k) => { const m = r.byMethod?.[k] || {}; return (m.amount || 0) - (reduce ? (m.refunded || 0) : 0) - (m.expenses || 0) };
+  const sgn = n => n < 0 ? `− ${inr(-n)}` : inr(n);
+  const byModes = f => [['cash', 'Cash'], ['upi', 'GPay'], ['card', 'Card']].map(([k, l]) => `${l} ${f(k)}`).join(' · ');
   return (
     <>
-      {tab !== 'today' && <div className="dpos-bar-tools"><PeriodFilter value={per} onChange={setPer} />{tab !== 'stitching' && <ExportCsv {...exportFor(tab, rep, from, to, { gst, pay, src }, netOf)} />}</div>}
+      {tab !== 'today' && <div className="dpos-bar-tools"><PeriodFilter value={per} onChange={setPer} /><TitleActions>{tab !== 'stitching' && <ExportCsv {...exportFor(tab, rep, from, to, { gst, pay, src }, netOf)} />}</TitleActions></div>}
+      <div className="an-line2">
       <div className="an-tabrow">
-        <div className="dpos-tabs" role="tablist">{[['revenue', 'Revenue'], ['today', 'Today’s sales'], ['products', 'Products'], ['coupons', 'Coupons'], ['stitching', 'Stitching']].map(([id, l]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{l}</button>)}</div>
+        <div className="dpos-tabs" role="tablist">{[['revenue', 'Revenue'], ['today', 'Today’s sales'], ['products', 'Products'], ['coupons', 'Coupons']].map(([id, l]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{l}</button>)}</div>
       </div>
+      {tab !== 'stitching' && <div className="an-sel">{[!ws && ['Channel', src, setSrc, SRC_CHIPS], ['Bills', gst, setGst, GST_CHIPS], ['Payment', pay, setPay, PAY_CHIPS]].filter(Boolean).map(([label, value, set, options]) => <label key={label}><span>{label}</span><select value={value} onChange={e => set(e.target.value)}>{options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>)}</div>}
       {tab !== 'stitching' && <div className="an-all">
         {!ws && <div className="an-grp" role="radiogroup" aria-label="Channel">{[['all', 'All Channels', ''], ['offline', 'Offline (POS)', '#f5a524'], ['online', 'Online', '#22a06b']].map(([k, l, c]) => <button key={k} type="button" role="radio" aria-checked={src === k} className={src === k ? 'on' : ''} onClick={() => setSrc(k)}>{c && <i style={{ background: c }} />}{l}</button>)}</div>}
         <div className="an-gst"><Chips value={gst} onChange={setGst} options={GST_CHIPS} /></div>
-        <div className="an-pay" role="radiogroup" aria-label="Payment"><b>PAYMENT</b>{[['all', 'All', ''], ['cash', 'Cash', '#f5a524'], ['upi', 'GPay / UPI', '#3b82f6'], ['card', 'Card', '#9a9a9a']].map(([k, l, c]) => <button key={k} type="button" role="radio" aria-checked={pay === k} className={pay === k ? 'on' : ''} onClick={() => setPay(k)}>{c && <i style={{ background: c }} />}{l}</button>)}</div>
+        <div className="an-pay" role="radiogroup" aria-label="Payment"><b>PAYMENT</b>{[['all', 'All', ''], ['cash', 'Cash', '#f5a524'], ['upi', 'GPay / UPI', '#3b82f6'], ['card', 'Card', '#9a9a9a'], ['split', 'Split', '#8b5cf6']].map(([k, l, c]) => <button key={k} type="button" role="radio" aria-checked={pay === k} className={pay === k ? 'on' : ''} onClick={() => setPay(k)}>{c && <i style={{ background: c }} />}{l}</button>)}</div>
       </div>}
+      </div>
       <Err>{err}</Err>
 
       {(tab === 'revenue' || tab === 'today') && <>
         <div className="dpos-k4">
-          <Stat cls="net" icon="wallet" label="Net profit" value={v(r => netOf(r) < 0 ? `− ${inr(-netOf(r))}` : inr(netOf(r)))} sub={ws ? 'Wholesale sales' : 'Sales − Expenses'} onOpen={!ws && rep ? () => setDetail('net') : undefined} />
+          <Stat cls="net" icon="wallet" label="Net profit" value={v(r => netOf(r) < 0 ? `− ${inr(-netOf(r))}` : inr(netOf(r)))} sub={ws ? 'Wholesale sales' : v(r => byModes(k => sgn(modeNet(r, k))), 'Sales − Expenses')} onOpen={!ws && rep ? () => setDetail('net') : undefined} />
           <Stat cls="gstc" icon="doc" label="GST sales" value={v(r => inr(r.gstSales))} sub={v(r => `${r.gstBills} GST invoices`, ' ')} />
           <Stat cls="nong" icon="trend" label="Non-GST sales" value={v(r => `+ ${inr(r.nonGstSales)}`)} sub={v(r => `${r.nonGstBills} ${ws ? 'wholesale' : 'retail'} bills`, ' ')} />
-          {!ws && <Stat cls="exp" icon="wallet" label="Total expenses" value={v(r => `− ${inr(r.expenses)}`)} sub={v(r => r.expenseByCategory?.length ? `${r.expenseByCategory.length} categor${r.expenseByCategory.length === 1 ? 'y' : 'ies'} · top: ${r.expenseByCategory[0].category}` : 'No expenses yet', ' ')} onOpen={rep ? () => setDetail('expenses') : undefined} />}
+          {!ws && <Stat cls="exp" icon="wallet" label="Total expenses" value={v(r => `− ${inr(r.expenses)}`)} sub={v(r => r.expenses ? byModes(k => inr(r.expenseBy?.[k] || 0)) : 'No expenses yet', ' ')} onOpen={rep ? () => setDetail('expenses') : undefined} />}
         </div>
-        {!ws && rep && <div className="dpos-formula"><span><b className="tag">Calculation formula</b> &nbsp;Sales ({inr(rep.revenue)}){rep.costs?.enabled ? ` − Cost of goods (${inr(rep.cogs)})` : ''} − Expenses ({inr(rep.expenses)})</span><span>= Net profit: <span className="np">{netOf(rep) < 0 ? `− ${inr(-netOf(rep))}` : inr(netOf(rep))}</span></span></div>}
-        {!ws && rep && <label className="an-reduce"><input type="checkbox" checked={reduce} onChange={e => toggleReduce(e.target.checked)} /> Reduce refunds from Net Profit <small>({inr(rep.returned?.total || 0)} refunded in this period)</small></label>}
+        {!ws && rep && <div className="dpos-formula"><span><b className="tag">Calculation formula</b> &nbsp;Sales ({inr(rep.revenue)}){rep.costs?.enabled ? ` − Cost of goods (${inr(rep.cogs)})` : ''} − Expenses ({inr(rep.expenses)})</span><label className="an-reduce"><input type="checkbox" checked={reduce} onChange={e => toggleReduce(e.target.checked)} /> Reduce refunds from Net Profit <small>({inr(rep.returned?.total || 0)} refunded in this period)</small></label><span>= Net profit: <span className="np">{netOf(rep) < 0 ? `− ${inr(-netOf(rep))}` : inr(netOf(rep))}</span></span></div>}
         {!ws && rep && (
           <div className="cost-row">
             <div className="cost-card teal"><div className="cc-t"><span>TOTAL COST PRICE (STOCK IN HAND)</span><i><Icon n="box" size={22} /></i></div>
@@ -579,8 +605,8 @@ function Analytics({ channel, openInvoice, tick, goExpenses }) {
       </>}
 
       {tab === 'revenue' && rep && <>
-        <div className="dpos-split an-rev">
-          <div className="an-charts">
+        <div className="dpos-split an-cols">
+          <div style={{ display: 'grid', gap: 18 }}>
             <section className="dpos-card"><h2>Revenue trend <span className="muted">this year {rep.year}</span></h2>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 6 }}><b style={{ fontSize: 28 }}>{inr(rep.monthly.reduce((a, b) => a + b, 0))}</b><span className="dpos-pill">Avg {k(Math.round(rep.monthly.reduce((a, b) => a + b, 0) / (new Date().getMonth() + 1)))}/mo</span></div>
               <Chart values={rep.monthly} labels={MONTHS} /></section>
@@ -592,14 +618,16 @@ function Analytics({ channel, openInvoice, tick, goExpenses }) {
               <div className="dpos-bars2">{[['Offline', rep.offlineBills, '#0d0d10'], ['Online', rep.onlineBills, '#0a8a5c']].map(([l, n, c]) => <div className="dpos-b2" key={l}><span style={{ color: c }}>{l}</span><span className="tr"><i style={{ width: `${rep.bills ? n / rep.bills * 100 : 0}%` }} /></span><span className="n">{n}</span></div>)}</div></section>
             <section className="dpos-card"><h2>Top items by revenue</h2>
               {!rep.products.length ? <Empty>No sales in this period.</Empty> : <div className="dpos-rank">{rep.products.slice(0, 5).map((p, i) => <div className="dpos-rk" key={p.name}><b>{i + 1}</b><div><div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontWeight: 700 }}><span>{p.name}</span><b>{inr(p.revenue)}</b></div><div className="tr"><i style={{ width: `${p.revenue / rep.products[0].revenue * 100}%` }} /></div></div><span className="muted small">{p.qty} pcs</span></div>)}</div>}</section>
+          </div>
+        </div>
+        <div className="an-pair">
             <section className="dpos-card"><h2>Payment methods</h2>
-              <p className="sub">Split bills are counted under each method they were paid with.</p>
-              {(() => { const ms = [['cash', 'Cash', '#f5a524'], ['upi', 'GPay / UPI', '#3b82f6'], ['card', 'Card', '#9a9a9a']], mx = Math.max(1, ...ms.map(([k]) => rep.byMethod?.[k]?.amount || 0)); return <div className="dpos-bars2">{ms.map(([k, l, c]) => { const m = rep.byMethod?.[k] || {}; return <div className="an-bar" key={k}><span style={{ color: c }}>{l.toUpperCase()}</span><i><u style={{ width: `${(m.amount || 0) / mx * 100}%`, background: c }} /></i><b>{inr(m.amount || 0)}</b></div> })}</div> })()}
+              <p className="sub">Split bills are added to each method they were paid with.{!ws && ` Expenses linked to analytics are taken off the method they were paid with${reduce ? ', and refunds too' : ''}.`}</p>
+              {(() => { const ms = [['cash', 'Cash', '#f5a524'], ['upi', 'GPay / UPI', '#3b82f6'], ['card', 'Card', '#9a9a9a']], val = k => ws ? (rep.byMethod?.[k]?.amount || 0) : modeNet(rep, k), mx = Math.max(1, ...ms.map(([k]) => Math.max(0, val(k)))); return <div className="dpos-bars2">{ms.map(([k, l, c]) => { const m = rep.byMethod?.[k] || {}; const less = !ws && ((m.expenses || 0) > 0 || (reduce && (m.refunded || 0) > 0)); return <div className="an-bar" key={k} title={less ? `Sales ${inr(m.amount || 0)}${reduce ? ` − refunds ${inr(m.refunded || 0)}` : ''} − expenses ${inr(m.expenses || 0)}` : undefined}><span style={{ color: c }}>{l.toUpperCase()}</span><i><u style={{ width: `${Math.max(0, val(k)) / mx * 100}%`, background: c }} /></i><b>{sgn(val(k))}{less && <small className="an-bar-from"> of {inr(m.amount || 0)}</small>}</b></div> })}</div> })()}
             </section>
             <section className="dpos-card"><h2>GST vs Non-GST sales</h2>
               {(() => { const t = Math.max(1, (rep.gstSales || 0) + (rep.nonGstSales || 0)); return <div className="dpos-bars2">{[['GST invoices', rep.gstSales || 0, '#242424'], ['Non-GST bills', rep.nonGstSales || 0, '#C6A052']].map(([l, n, c]) => <div className="an-bar" key={l}><span style={{ color: c }}>{l.toUpperCase()}</span><i><u style={{ width: `${n / t * 100}%`, background: c }} /></i><b>{inr(n)}</b></div>)}</div> })()}
             </section>
-          </div>
         </div>
       </>}
 
@@ -608,8 +636,7 @@ function Analytics({ channel, openInvoice, tick, goExpenses }) {
       {tab === 'products' && <ProductsBoard rep={rep} />}
 
       {tab === 'coupons' && <CouponPanel rep={rep} openInvoice={openInvoice} />}
-      {tab === 'stitching' && <StitchingTab from={from} to={to} />}
-      {detail && rep && <MoneyDetail kind={detail} rep={{ ...rep, net: netOf(rep) }} from={from} to={to} onClose={() => setDetail(null)} goExpenses={goExpenses} />}
+      {detail && rep && <MoneyDetail kind={detail} rep={{ ...rep, net: netOf(rep), reduce }} from={from} to={to} onClose={() => setDetail(null)} goExpenses={goExpenses} />}
     </>
   );
 }
@@ -643,7 +670,7 @@ function CustomerHistory({ id, onClose }) {
     <Modal wide title={d ? (d.customer.name || d.customer.phone) : 'Customer'} sub={d ? `${d.customer.phone}${d.customer.dob ? ' · born ' + dmy(d.customer.dob) : ''}` : ''} onClose={onClose}>
       <Err>{err}</Err>
       {!d ? <Empty>Loading…</Empty> : <>
-        <div className="dpos-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', marginBottom: 14 }}>
+        <div className="dpos-grid cust-kpis" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', marginBottom: 14 }}>
           {[['Bills', d.totals.bills], ['Total spent', inr(d.totals.spent)], ['Advance orders', d.totals.advances], ['Stitching bills', d.stitching.length]].map(([l, v]) => <div key={l} className="dpos-box"><span className="muted small">{l}</span><div style={{ fontWeight: 800, fontSize: 20 }}>{v}</div></div>)}
         </div>
         <h3 className="adm-h3">Invoices</h3>
@@ -666,8 +693,9 @@ function Customers({ manager }) {
   const del = async c => { if (!confirm(`Delete ${c.name || c.phone}? Their past bills are kept.`)) return; try { await api('/admin/pos/customers/' + c.id, { method: 'DELETE' }); toast('Customer deleted.'); load() } catch (e) { setErr(e.message) } };
   return (
     <>
+      <TitleActions><div className="advh"><ExportCsv name="customers" header={['Name', 'Mobile', 'Date of birth', 'Bills', 'Spent (₹)']} rows={shown.map(c => [c.name || '', c.phone, c.dob || '', c.bills, (c.spent / 100).toFixed(2)])} /><button className="dpos-btn" onClick={() => setModal({})}><Icon n="plus" size={16} />Add customer</button></div></TitleActions>
       <div className="dpos-bar-tools"><input type="search" style={{ maxWidth: 320 }} value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or mobile…" aria-label="Search customers" />
-        {manager && <PeriodFilter value={per} onChange={setPer} />}<ExportCsv name="customers" header={['Name', 'Mobile', 'Date of birth', 'Bills', 'Spent (₹)']} rows={shown.map(c => [c.name || '', c.phone, c.dob || '', c.bills, (c.spent / 100).toFixed(2)])} /><button className="dpos-btn" onClick={() => setModal({})}><Icon n="plus" size={16} />Add customer</button></div>
+        {manager && <PeriodFilter value={per} onChange={setPer} />}</div>
       <Err>{err}</Err>
       <section className="dpos-card">
         {!rows ? <Empty>Loading…</Empty> : !shown.length ? <Empty>No customers yet. They are added automatically when you bill with a mobile number.</Empty> : (
@@ -701,45 +729,17 @@ function Settings({ onSaved }) {
   const f = (k, label, extra = {}) => <label className="f">{label}<input value={s[k] || ''} maxLength={extra.max || 80} inputMode={extra.mode} type={extra.type} placeholder={extra.ph} onChange={e => setS({ ...s, [k]: e.target.value })} /></label>;
   return (
     <div className="pset">
-      <section className="dpos-card pset-top"><span className="pset-ico"><Icon n="gear" /></span><div><h2 style={{ margin: 0 }}>Shop settings</h2><p className="sub">Update the shop profile, logo, colour and stock alerts used across the POS and invoices.</p></div></section>
-      <form onSubmit={save} className="pset-grid">
+      <section className="dpos-card pset-top"><span className="pset-ico"><Icon n="gear" /></span><div><h2 style={{ margin: 0 }}>Shop settings</h2><p className="sub">Stock alerts, store details and page access for the POS.</p></div></section>
+      <div className="pset-left">
+      <div className="pset-grid">
         <div className="pset-col">
           <StockAlertsCard />
+          <PageAccessCard />
         </div>
-        <div className="pset-col">
-          <section className="dpos-card"><h2><Icon n="shop" />Shop profile</h2>
-            <p className="sub" style={{ marginBottom: 10 }}>Printed on POS bills. Leave a box empty to use your website’s store details.</p>
-            <div className="dpos-grid">{f('ownerName', 'Shop owner name')}{f('shopName', 'Shop name')}</div>
-            <div className="dpos-grid">{f('shopPhone', 'Contact number', { max: 30, mode: 'tel', ph: '98765 43210' })}{f('shopEmail', 'Email ID', { max: 120, type: 'email', ph: 'shop@example.com' })}</div>
-            <div className="dpos-grid">{f('ownerPhone', 'Owner phone number', { max: 30, mode: 'tel' })}{f('whatsapp', 'WhatsApp number', { max: 30, mode: 'tel', ph: 'Same as contact number' })}</div>
-            <label className="f">Shop address (one line per row)<textarea rows={3} maxLength={400} value={s.shopAddress || ''} onChange={e => setS({ ...s, shopAddress: e.target.value })} placeholder={'Street, area\nCity - PIN'} /></label>
-            <div className="dpos-grid">{f('city', 'City / location', { max: 80 })}{f('hours', 'Business hours', { max: 120, ph: 'e.g. Open daily, 10 AM – 9 PM' })}</div>
-            <div className="dpos-grid">{f('shopNameTamil', 'Shop name (Tamil)')}{f('instagram', 'Instagram ID', { max: 60, ph: 'yourshop.official' })}</div>
-            <label className="f">GSTIN (on GST invoices)<input value={s.gstin} onChange={e => setS({ ...s, gstin: e.target.value })} maxLength={15} placeholder="Optional · 15 characters" style={{ fontFamily: 'monospace' }} /></label>
-            <label className="f">HSN code (printed on invoice lines)<input value={s.hsn || ''} onChange={e => setS({ ...s, hsn: e.target.value.replace(/\D/g, '').slice(0, 8) })} inputMode="numeric" placeholder="e.g. 6211 for garments" style={{ fontFamily: 'monospace' }} /></label>
-            <LogoCard />
-          </section>
-        </div>
-        <div className="pset-wide">
-        <section className="dpos-card"><h2><Icon n="doc" />GST &amp; invoice number</h2>
-          <p className="sub" style={{ marginBottom: 12 }}>Your GSTIN is in Shop profile above. Turn it on per bill type here. Amounts are unchanged.</p>
-          <div className="dpos-grid" style={{ marginTop: 12 }}>
-            <label style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="checkbox" checked={s.showGstRetail} onChange={e => setS({ ...s, showGstRetail: e.target.checked })} /><span><b>Show on retail invoices</b><br /><span className="muted small">POS bills</span></span></label>
-          </div>
-          <div className="dpos-grid" style={{ marginTop: 14 }}>
-            <label className="f">State · place of supply (printed on invoices)<select value={s.state || 'Tamil Nadu (33)'} onChange={e => setS({ ...s, state: e.target.value })}>{STATES.map(x => <option key={x}>{x}</option>)}</select></label>
-          </div>
-          <label className="f" style={{ marginTop: 14 }}>Terms &amp; notes printed on the invoice (one point per line)<textarea rows={3} maxLength={600} value={s.terms || ''} onChange={e => setS({ ...s, terms: e.target.value })} placeholder="e.g. Custom-stitched and altered garments are made to order and are non-returnable." /></label>
-          <p className="sub" style={{ marginTop: 12 }}>Invoice numbers are created automatically, like INV-2026-G3AKL.</p>
-        </section>
-        <Err>{err}</Err>{ok && <p className="dpos-ok" role="status">Saved.</p>}
-        <div><button className="dpos-btn" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save settings'}</button></div>
-        </div>
-      </form>
+      </div>
+      </div>
       <div className="pset-flow">
-        <LoginPasswordCard />
         <StoreSettingsCard />
-        <div className="pset-span"><PageAccessCard /></div>
       </div>
     </div>
   );
@@ -784,10 +784,10 @@ export default function AdminPos() {
     expenses: <PosExpenses />, settings: <Settings onSaved={loadShop} />,
   }[tab];
   const sub = {
-    billing: 'Quick invoice generator · stock synced with the online store · for in-store (offline) and online-order billing', analytics: 'Real-time store & channel insights', advance: 'Orders booked with a deposit, billed when the customer collects', orders: 'Manage and track past invoices',
+    billing: 'Quick invoice generator · stock synced with the online store · for in-store (offline) and online-order billing', analytics: 'Real-time store & channel insights', advance: 'Manage deposits and collect balances', orders: 'Manage and track past invoices',
     measurements: 'Tailoring measurements for each saved bill',
     inventory: 'Manage products and stock — add, edit and adjust', customers: 'Customer details with date of birth', coupons: 'Create discount codes and send them to customers on WhatsApp. Applies to the product subtotal only.', birthdays: 'Customers to wish and reward',
-    expenses: 'Record spending by category and see your real net profit', settings: 'POS logo, shop details on bills, GST number and delivery quick picks',
+    expenses: 'Record spending by category and see your real net profit', settings: 'Stock alerts, store details and staff access',
   }[tab];
   const title = { billing: 'POS Billing Panel', analytics: 'POS Analytics', orders: 'Order History', measurements: 'Measurements', inventory: 'Inventory', advance: 'Advance Orders', customers: 'Customers', coupons: 'Coupon Management', birthdays: 'Date of Birth', expenses: 'Expense Tracker', settings: 'Settings' }[tab];
   return (
