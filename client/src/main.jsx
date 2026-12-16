@@ -18,6 +18,7 @@ import './scope13-v3.css';
 import './scope13-v4.css';
 import './scope13-fit.css';
 import './barcode.css';
+import './scope13-header.css';
 import './scope13-fixes.css';
 import './admin-brand.css';
 
