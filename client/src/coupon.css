@@ -1,37 +1,65 @@
-.pc-page { min-height: 100vh; display: grid; place-items: center; padding: 28px 16px; background: radial-gradient(70% 55% at 50% 0%, #242424 0%, #242424 60%, #242424 100%); color: #f6efe6; font-family: 'Poppins', system-ui, sans-serif }
-.pc-wrap { width: min(440px, 100%); display: grid; gap: 18px; justify-items: center }
-.pc-brand { text-align: center } .pc-brand b { display: block; font: 600 26px/1.1 'Playfair Display', Georgia, serif; letter-spacing: .32em; padding-left: .32em; color: #fff } .pc-brand span { font-size: 10px; letter-spacing: .5em; color: #C6A052; padding-left: .5em }
-.pc-ticket { position: relative; width: 100%; border-radius: 26px; background: linear-gradient(155deg, #fffdf8 0%, #f6ecdc 100%); color: #242424; box-shadow: 0 30px 70px rgba(0, 0, 0, .45), 0 0 0 1px rgba(198, 160, 82, .55); overflow: hidden; animation: pc-in .7s cubic-bezier(.2, .8, .2, 1) both }
-.pc-ticket::before { content: ''; position: absolute; inset: 10px; border-radius: 18px; border: 1px dashed rgba(36, 36, 36, .28); pointer-events: none }
-.pc-top { padding: 34px 28px 20px; text-align: center; background: linear-gradient(135deg, #242424 0%, #242424 100%); color: #fff; position: relative }
-.pc-top::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(198, 160, 82, .22) 50%, transparent 65%); transform: translateX(-100%); animation: pc-shine 3.6s ease-in-out infinite }
-.pc-gift { margin: 0; font-size: 11px; letter-spacing: .42em; padding-left: .42em; color: #e9cd8d; font-weight: 600 }
-.pc-off { margin: 10px 0 2px; font: 700 54px/1 'Playfair Display', Georgia, serif; background: linear-gradient(180deg, #fff 20%, #e9cd8d 100%); -webkit-background-clip: text; background-clip: text; color: transparent }
-.pc-sub { margin: 0; font-size: 12.5px; color: #e6e6e6; letter-spacing: .08em }
-.pc-cut { position: relative; height: 0; margin: 0 -1px } .pc-cut::before, .pc-cut::after { content: ''; position: absolute; top: -13px; width: 26px; height: 26px; border-radius: 50%; background: #242424 } .pc-cut::before { left: -13px } .pc-cut::after { right: -13px }
-.pc-body { padding: 26px 28px 28px; text-align: center; display: grid; gap: 16px }
-.pc-lab { margin: 0; font-size: 10px; letter-spacing: .3em; padding-left: .3em; color: #8a6a2a; font-weight: 700 }
-.pc-code { font: 700 28px/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .14em; padding: 14px 16px; border-radius: 14px; background: #fff; border: 1.5px solid #C6A052; color: #242424; user-select: all }
-.pc-copy { justify-self: center; padding: 9px 18px; border-radius: 999px; border: 1px solid #242424; background: transparent; color: #242424; font-weight: 700; font-size: 12px; cursor: pointer } .pc-copy:hover { background: #242424; color: #fff }
-.pc-rules { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; text-align: left } .pc-rules li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: #242424 } .pc-rules li::before { content: '✦'; color: #C6A052; font-size: 11px; margin-top: 3px }
-.pc-warn { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fdecea; color: #b3261e; font-size: 12.5px; font-weight: 600 }
-.pc-acts { display: grid; gap: 10px; width: 100% }
-.pc-shop, .pc-dl { display: block; text-align: center; padding: 14px 18px; border-radius: 14px; font-weight: 700; font-size: 13.5px; letter-spacing: .08em; cursor: pointer; text-decoration: none; border: 0 }
-.pc-shop { background: linear-gradient(135deg, #C6A052, #e3c47f); color: #242424; box-shadow: 0 10px 24px rgba(198, 160, 82, .35) } .pc-dl { background: rgba(255, 255, 255, .1); color: #fff; border: 1px solid rgba(255, 255, 255, .25) }
-.pc-foot { text-align: center; font-size: 11.5px; color: #b8b8b8 }
-@keyframes pc-in { from { opacity: 0; transform: translateY(18px) scale(.97) } to { opacity: 1; transform: none } } @keyframes pc-shine { 0%, 55% { transform: translateX(-100%) } 100% { transform: translateX(100%) } }
-@media (prefers-reduced-motion: reduce) { .pc-ticket, .pc-top::after { animation: none } }
-@media print { .pc-page { background: #fff; color: #000 } .pc-acts, .pc-copy { display: none } }
-@media print {
-  @page { size: A5 portrait; margin: 10mm }
-  html, body { background: #fff !important } .pc-page { min-height: 0; padding: 0; background: #fff !important }
-  .pc-ticket { box-shadow: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact } .pc-top { -webkit-print-color-adjust: exact; print-color-adjust: exact }
-  .pc-brand b, .pc-foot { color: #242424 !important } .pc-acts { display: none !important } .pc-top::after { display: none }
-}
+/* The coupon card: a SCOPE 13 invitation pass in black, silver and white. */
+.pc-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 28px 14px; background: #050505 radial-gradient(70% 45% at 50% 0%, #2a2a2a, #050505 70%); color: #f4f4f2; font-family: var(--sans, system-ui, sans-serif) }
+.pc-page *, .pc-page *::before, .pc-page *::after { box-sizing: border-box }
+.pc-wrap { width: min(400px, 100%) }
+.pc-page h1, .pc-page p, .pc-page ul, .pc-page dl, .pc-page dd { margin: 0; padding: 0; text-transform: none }
 
-/* Shop logo above the name */
-.pc-logo { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(232, 196, 120, .7); box-shadow: 0 8px 24px rgba(0, 0, 0, .35); margin-bottom: -6px }
-/* While the PDF is pictured: just the card on its background */
-.pc-page.pc-snap { min-height: 0 !important; padding: 32px 28px !important; width: 520px; max-width: none }
-.pc-page.pc-snap .pc-acts { display: none !important }
-@media print { .pc-logo { box-shadow: none } }
+.pc-pass { position: relative; width: 100%; background: #0b0b0b; border-radius: 22px; overflow: hidden; box-shadow: 0 40px 80px -24px rgba(0, 0, 0, .9), 0 0 0 1px rgba(255, 255, 255, .16); animation: pc-in .7s cubic-bezier(.2, .8, .2, 1) both }
+.pc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; min-height: 62px }
+.pc-head b { font: 800 15px/1 var(--brand, var(--sans)); letter-spacing: .2em; color: #fff; white-space: nowrap }
+.pc-head span { font-size: 8.5px; font-weight: 700; letter-spacing: .38em; text-transform: uppercase; color: #b9b9b9; white-space: nowrap }
+.pc-logo { max-height: 34px; max-width: 130px; object-fit: contain; padding: 3px 6px; border-radius: 8px; background: #fff }
+
+.pc-art { position: relative; height: 292px; margin: 0 10px; border-radius: 14px; overflow: hidden; background: linear-gradient(165deg, #fbfbfa 0%, #dededb 55%, #bfbfbc 100%) }
+.pc-ring { position: absolute; left: 50%; top: 50%; width: 330px; height: 330px; margin: -165px 0 0 -165px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .12); box-shadow: 0 0 0 44px rgba(255, 255, 255, .16), 0 0 0 45px rgba(0, 0, 0, .08) }
+.pc-mark { position: absolute; left: 6%; top: 52px; width: 88% }
+.pc-model { position: absolute; left: 50%; bottom: -4px; height: 280px; width: auto; max-width: none; transform: translateX(-50%); filter: drop-shadow(0 14px 14px rgba(0, 0, 0, .28)) }
+.pc-art em { position: absolute; left: 12px; bottom: 14px; font: normal 700 8px/1 var(--sans); letter-spacing: .4em; text-transform: uppercase; color: #111; writing-mode: vertical-rl; transform: rotate(180deg) }
+
+.pc-value { padding: 22px 22px 24px; text-align: center }
+.pc-page .pc-value p { font-size: 9px; font-weight: 700; letter-spacing: .5em; padding-left: .5em; text-transform: uppercase; color: #a9a9a9 }
+.pc-page .pc-value h1 { display: flex; align-items: flex-end; justify-content: center; gap: 10px; margin: 10px 0 8px; font: 800 76px/.9 var(--brand, var(--sans)); letter-spacing: -.03em; color: #fff; text-shadow: 0 1px 0 #bbb, 0 2px 0 #777, 0 12px 22px rgba(0, 0, 0, .6) }
+.pc-page .pc-value h1.long { font-size: 56px }
+.pc-value h1 small { font: 800 17px/1.1 var(--sans); letter-spacing: .3em; color: #cfcfcf; text-shadow: none; padding-bottom: 6px }
+.pc-value > span { font: italic 400 15px/1.3 var(--serif, Georgia), serif; color: #d8d8d6 }
+
+.pc-cut { position: relative; height: 0; border-top: 2px dashed rgba(255, 255, 255, .3); margin: 0 26px }
+.pc-cut::before, .pc-cut::after { content: ''; position: absolute; top: -15px; width: 28px; height: 28px; border-radius: 50%; background: #050505; box-shadow: 0 0 0 1px rgba(255, 255, 255, .16) }
+.pc-cut::before { left: -40px }
+.pc-cut::after { right: -40px }
+
+.pc-stub { padding: 26px 22px 20px; text-align: center }
+.pc-page .pc-lab { font-size: 9px; font-weight: 700; letter-spacing: .42em; padding-left: .42em; text-transform: uppercase; color: #a9a9a9 }
+.pc-code { margin: 12px 0 18px; padding: 15px 10px; border-radius: 12px; background: linear-gradient(105deg, #bdbdbd 0%, #fff 28%, #d6d6d6 52%, #fff 74%, #b5b5b5 100%); color: #0b0b0b; font: 800 25px/1.1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; letter-spacing: .18em; overflow-wrap: anywhere; user-select: all }
+.pc-code.long { font-size: 17px; letter-spacing: .08em }
+.pc-stub dl { display: grid; grid-template-columns: 1fr 1fr; border-block: 1px solid rgba(255, 255, 255, .14) }
+.pc-stub dl > div { padding: 11px 6px }
+.pc-stub dl > div + div { border-left: 1px solid rgba(255, 255, 255, .14) }
+.pc-stub dt { font-size: 8px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: #8f8f8f }
+.pc-stub dd { margin-top: 5px !important; font-size: 13px; font-weight: 700; color: #fff }
+.pc-page .pc-rules { list-style: none; margin-top: 14px; display: grid; gap: 5px; font-size: 11.5px; line-height: 1.45; color: #bdbdbd }
+.pc-page .pc-warn { margin-top: 12px; padding: 8px 12px; border-radius: 10px; background: #fdecea; color: #b3261e; font-size: 12px; font-weight: 600 }
+.pc-page .pc-sign { margin-top: 16px; font-size: 8.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: #7d7d7d; line-height: 1.7 }
+
+.pc-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; width: min(400px, 100%) }
+.pc-acts > * { display: flex; align-items: center; justify-content: center; min-height: 46px; margin: 0; padding: 0 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .3); background: transparent; color: #fff; font: 800 10.5px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; cursor: pointer }
+.pc-acts > *:hover { background: rgba(255, 255, 255, .12) }
+.pc-acts .pc-solid, .pc-acts .pc-solid:hover { background: #fff; border-color: #fff; color: #0b0b0b }
+.pc-acts button:disabled { opacity: .6; cursor: wait }
+.pc-foot { text-align: center; font-size: 13px; color: #b8b8b8 }
+
+/* While the card is pictured: just the pass on its dark surround */
+.pc-wrap.pc-snap { width: 448px; padding: 24px; background: #050505 }
+.pc-wrap.pc-snap .pc-pass { animation: none; box-shadow: 0 0 0 1px rgba(255, 255, 255, .16) }
+
+@keyframes pc-in { from { opacity: 0; transform: translateY(18px) scale(.97) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .pc-pass { animation: none } }
+@media print {
+  @page { size: A5 portrait; margin: 8mm }
+  html, body { background: #fff !important }
+  .pc-page { min-height: 0; padding: 0; background: #fff !important }
+  .pc-pass { box-shadow: none; animation: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; zoom: .86 }
+  .pc-pass * { -webkit-print-color-adjust: exact; print-color-adjust: exact }
+  .pc-cut::before, .pc-cut::after { background: #fff }
+  .pc-acts { display: none }
+}

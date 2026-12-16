@@ -118,7 +118,7 @@ export function Checkout() {
 }
 
 export function Auth({ mode }) {
-  const { signIn, toast, user } = useApp();
+  const { signIn, toast, user, site } = useApp();
   const nav = useNavigate();
   const reg = mode === 'register';
   const [f, setF] = useState({ name: '', email: '', password: '' }); const [err, setErr] = useState(); const [busy, setBusy] = useState(false); const [show, setShow] = useState(false);
@@ -135,7 +135,7 @@ export function Auth({ mode }) {
     <div className="auth auth2">
       <aside className="auth-side">
         <div className="au-art" aria-hidden="true">
-          <img className="au-mark" src="/images/scope13-wordmark.webp" alt="" />
+          <img className={site.branding?.logo ? 'au-custom' : 'au-mark'} src={site.branding?.logo || '/images/scope13-wordmark.webp'} alt="" />
           <img className="au-model" src="/images/scope13-hero-2.webp" alt="" />
         </div>
         <p className="au-line">{reg ? 'Join SCOPE 13' : 'A clothing era'}</p>

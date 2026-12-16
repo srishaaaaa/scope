@@ -39,6 +39,11 @@ export function AppProvider({ children }) {
 
   // --- admin-managed store content: boutique location + hours, social links ---
   const [site, setSite] = useState({ store: null, social: null, map: null, status: 'loading' });
+  // the browser tab shows the uploaded logo; without one it keeps the SCOPE 13 icons from index.html
+  const tabLogo = site.branding?.logo;
+  useEffect(() => {
+    document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(l => { l.dataset.own ??= l.getAttribute('href'); l.setAttribute('href', tabLogo || l.dataset.own) });
+  }, [tabLogo]);
   const loadSite = useCallback(() => {
     apiRetry('/store').then(d => setSite({ ...publicSite(d), status: 'ready' })).catch(() => setSite(s => location.pathname.startsWith('/admin') ? { ...s, status: 'error' } : { ...publicSite(s), status: 'ready' })); // SCOPE 13 contact details are frontend config, so the boutique block still renders if the API is slow
   }, []);

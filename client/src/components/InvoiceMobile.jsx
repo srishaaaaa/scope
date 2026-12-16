@@ -1,4 +1,3 @@
-import { DEFAULT_LOGO } from './Wordmark';
 import { brand } from '../config/content';
 import { billRows, payRows } from '../lib/billSummary';
 import { MODE, clock, inWords, money as money2 } from '../lib/invoiceFormat';
@@ -29,7 +28,7 @@ export default function InvoiceMobile({ sale, shop }) {
       <article className="im-card">
         {sale.status === 'voided' && <div className="im-void" aria-hidden="true">VOID</div>}
         <header className="im-head">
-          <img src={shop.logo || DEFAULT_LOGO} alt="" />
+          {shop.logo && <img src={shop.logo} alt="" />}
           <div className="im-shop"><h1>{shop.name}</h1><p>{brand.tagline || 'A CLOTHING ERA'}</p></div>
           <div className="im-meta"><p className="im-kind">{open ? 'ADVANCE' : sale.isGst ? 'TAX INVOICE' : 'INVOICE'}</p><p className="im-no">#{sale.invoiceNo}</p><p className="im-when">{shortDate(sale.billDate)}{sale.createdAt ? ` · ${clock(sale.createdAt)}` : ''}</p></div>
         </header>

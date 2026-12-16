@@ -1,9 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/App';
 
-// The supplied SCOPE 13 campaign mark is the logo; an uploaded logo (Admin → Settings → Logo) replaces it.
-export const DEFAULT_LOGO = '/images/scope13-logo.jpg';
-
+// The shop's own logo is uploaded in Admin → Settings → Logo. Until then the SCOPE 13 lettering stands in for it.
 // Emblem: a thin ring around a point, echoing the lens in "SCOPE".
 export function Emblem({ size = 28, className = '', glow = false }) {
   return (
@@ -19,11 +17,11 @@ export function LogoTile({ size = 38 }) {
 
 export default function Wordmark({ to = '/', className = '', onClick }) {
   const { site } = useApp();
-  const logo = site.branding?.logo || DEFAULT_LOGO;
+  const logo = site.branding?.logo;
   return (
     <Link to={to} onClick={onClick} className={`wordmark has-logo ${className}`} aria-label="SCOPE 13 — home" data-cursor="HOME">
-      <img className="wm-logo" src={logo} fetchpriority="high" decoding="async" alt="SCOPE 13, a clothing era" />
-      <img className="wm-name" src="/images/scope13-name.webp" alt="" width="600" height="134" />
+      {logo ? <img className="wm-custom" src={logo} fetchpriority="high" decoding="async" alt="SCOPE 13" />
+        : <img className="wm-name" src="/images/scope13-name.webp" alt="" width="600" height="134" />}
     </Link>
   );
 }

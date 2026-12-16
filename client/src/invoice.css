@@ -329,7 +329,7 @@ html:has(.inv-page), html:has(.inv-page) body { background: #f6f6f7 }
 .im-card { position: relative; overflow: hidden; background: #fff; border-radius: 24px; box-shadow: 0 10px 30px -12px rgba(36, 36, 36,.25), 0 0 0 1px rgba(36, 36, 36,.06) }
 .im-void { position: absolute; inset: 30% 0 auto; text-align: center; font-family: inherit; font-size: 84px; font-weight: 900; line-height: 1; color: rgba(200,30,30,.12); transform: rotate(-18deg); pointer-events: none }
 .im-head { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: start; padding: 22px 20px 18px; border-bottom: 1px solid #ebebeb }
-.im-head img { width: 40px; height: 40px; border-radius: 9px; object-fit: cover; background: #242424; box-shadow: 0 0 0 1px #d9b873 }
+.im-head img { width: 40px; height: 40px; border-radius: 9px; object-fit: contain }
 .im-shop h1 { margin: 0; font-family: inherit; font-size: 17px; font-weight: 800; letter-spacing: .01em; text-transform: uppercase; line-height: 1.15 }
 .im-shop p { margin: 4px 0 0; font-size: 9.5px; font-weight: 600; letter-spacing: .16em; color: #929292; text-transform: uppercase; line-height: 1.5 }
 .im-meta { text-align: right }

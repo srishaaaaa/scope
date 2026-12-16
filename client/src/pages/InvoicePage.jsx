@@ -3,7 +3,6 @@ import ReturnWindow from '../components/ReturnWindow';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { useApp } from '../context/App';
-import { DEFAULT_LOGO } from '../components/Wordmark';
 import PrintSettings, { readPrintPrefs } from '../components/PrintSettings';
 import { PrintIcon } from '../components/PrintIcon';
 import { CHANNEL, MODE, clock, inWords, longDate, money, num2 } from '../lib/invoiceFormat';
@@ -37,7 +36,7 @@ function SheetHead({ shop, title, no, date, time, showGst, edited }) {
   return (
     <header className="bd-head">
       <div className="bd-brand">
-        <div className="bd-name"><img src={shop.logo || DEFAULT_LOGO} alt="" /><div><h1>{shop.name}</h1><p className="bd-tag">{TAGLINE}</p></div></div>
+        <div className="bd-name">{shop.logo && <img src={shop.logo} alt="" />}<div><h1>{shop.name}</h1><p className="bd-tag">{TAGLINE}</p></div></div>
         {showGst && <p className="bd-gstin">GSTIN: {shop.gstin}</p>}
       </div>
       <div className="bd-meta">
@@ -175,6 +174,7 @@ function AdvanceThermal({ sale, shop, paper }) {
   const via = sale.depositMode === 'split' ? Object.entries(sale.depositSplit || {}).filter(([, v]) => v > 0).map(([k, v]) => `${MODE[k] || k} ${num2(v)}`).join(' + ') : (MODE[sale.depositMode] || sale.depositMode);
   return (
     <article className={`inv-th adv w${paper}`}>
+      {shop.logo && <img className="rc-logo" src={shop.logo} alt="" />}
       <h1>{shop.name}</h1>
       <p className="c">{(shop.address || []).join(', ')}</p>
       {shop.phone && <p className="c">Ph: {phoneShown(shop.phone)}</p>}
@@ -258,6 +258,7 @@ export function Thermal({ sale, shop, paper }) {
   return (
     <article className={`inv-th w${paper}`}>
       {sale.status === 'voided' && <p className="inv-th-void">*** VOID ***</p>}
+      {shop.logo && <img className="rc-logo" src={shop.logo} alt="" />}
       <h1>{shop.name}</h1>
       <p className="c">{(shop.address || []).join(', ')}</p>
       {shop.phone && <p className="c">Ph: {phoneShown(shop.phone)}</p>}
@@ -338,6 +339,7 @@ function ReturnThermal({ ret, shop, paper }) {
   const row = (l, v, cls = '') => <div className={`inv-tr ${cls}`}><span>{l}</span><span>{v}</span></div>;
   return (
     <article className={`inv-th w${paper}`}>
+      {shop.logo && <img className="rc-logo" src={shop.logo} alt="" />}
       <h1>{shop.name}</h1>
       <p className="c">{(shop.address || []).join(', ')}</p>
       {shop.phone && <p className="c">Ph: {phoneShown(shop.phone)}</p>}

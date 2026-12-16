@@ -60,7 +60,7 @@ async function shrink(file, max = MAX_SIDE, ratio = null) {
   const c = document.createElement('canvas'); c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
   c.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
   const toBlob = (type, q) => new Promise(r => c.toBlob(r, type, q));
-  const keepAlpha = file.type === 'image/png' || file.type === 'image/gif';
+  const keepAlpha = file.type === 'image/png' || file.type === 'image/gif' || file.type === 'image/webp';
   let blob = await toBlob(keepAlpha ? 'image/png' : 'image/jpeg', 0.86);
   for (const q of [0.86, 0.76, 0.66, 0.56]) { // lighter and lighter until it is small enough
     if (blob.size <= TARGET) break;

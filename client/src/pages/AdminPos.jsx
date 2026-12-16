@@ -738,6 +738,7 @@ function Settings({ onSaved }) {
       </div>
       </div>
       <div className="pset-flow">
+        <LogoCard />
         <StoreSettingsCard />
       </div>
     </div>

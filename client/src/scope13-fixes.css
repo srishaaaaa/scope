@@ -93,3 +93,11 @@ html:has(.auth2) { background: #e8e8e6 }
   .auth.auth2 form { padding: 22px 20px !important }
 }
 body:has(.auth2), body:has(.auth2) #root, body:has(.auth2) main { background: #e8e8e6 !important }
+
+/* ===== uploaded shop logo ===== */
+.wordmark .wm-custom { display: block; height: 40px; width: auto; max-width: 160px; object-fit: contain }
+.mm-top .wordmark .wm-custom { height: 48px }
+.foot-mark img.foot-custom { width: auto !important; max-width: min(320px, 70%) !important; max-height: 140px; height: auto; padding: 14px 22px; border-radius: 18px; background: #fff; object-fit: contain }
+.auth.auth2 .au-custom { position: absolute; left: 50%; top: 18px; max-width: 70%; max-height: 90px; translate: -50% 0; object-fit: contain }
+.dpos .dpos-brand .dpos-logo { display: block; max-height: 46px; max-width: 150px; object-fit: contain }
+.rc-logo { display: block; margin: 0 auto 6px; max-height: 56px; max-width: 60%; object-fit: contain; filter: grayscale(1) }

@@ -36,6 +36,7 @@ export function Newsletter({ id = 'nl' }) {
 
 // Oversized footer: a wordmark that slides with scroll, shop + support columns, contact, Instagram and newsletter.
 export default function LuxuryFooter() {
+  const { site } = useApp();
   const ref = useRef();
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end end'] });
   const mx = useTransform(scrollYProgress, [0, 1], ['-8%', '0%']);
@@ -73,7 +74,7 @@ export default function LuxuryFooter() {
           </ul>
         </div>
       </div>
-      <motion.div className="foot-mark" aria-hidden="true" style={{ x: mx }}><img src="/images/scope13-wordmark-white.webp" alt="" width="1358" height="686" loading="lazy" /></motion.div>
+      <motion.div className="foot-mark" aria-hidden="true" style={{ x: mx }}>{site.branding?.logo ? <img className="foot-custom" src={site.branding.logo} alt="" loading="lazy" /> : <img src="/images/scope13-wordmark-white.webp" alt="" width="1358" height="686" loading="lazy" />}</motion.div>
       <div className="foot-base">
         <span>© {new Date().getFullYear()} SCOPE 13. All rights reserved.</span>
         <span className="foot-legal"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><Link to="/shipping-returns">Shipping &amp; returns</Link></span>
