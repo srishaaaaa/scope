@@ -2,13 +2,14 @@ import { contact } from '../config/content';
 
 // Public-facing store details for SCOPE 13. The admin panel keeps reading the untouched server data;
 // only the storefront gets the SCOPE 13 contact block and a map built from the same address.
-// The map is searched by the street address alone: including the shop name made Google match an unrelated business.
+// Google resolves the written address to different places from one load to the next, so the map uses fixed coordinates:
+// the middle of Ismailpuram 12th Street (read off Google's map; the door itself may be some metres along the street).
 // If the owner has set an exact pin in the admin (store.location), that pin wins.
+const STREET_PIN = { lat: 9.92017, lng: 78.13161 };
 export function publicSite(d) {
   if (typeof location !== 'undefined' && location.pathname.startsWith('/admin')) return d;
-  const pin = d.store?.location;
-  const address = [contact.address[0], contact.address[1], 'Madurai 625009', 'Tamil Nadu', 'India'].join(', ');
-  const q = encodeURIComponent(pin ? `${pin.lat},${pin.lng}` : address);
+  const pin = d.store?.location || STREET_PIN;
+  const q = encodeURIComponent(`${pin.lat},${pin.lng}`);
   const ig = contact.instagram;
   return {
     ...d,
