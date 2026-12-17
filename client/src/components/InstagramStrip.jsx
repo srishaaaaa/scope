@@ -77,6 +77,10 @@ function Viewer({ items, start, onClose }) {
     </div>, document.body);
 }
 
+// Phone caption on each tile: a small badge and the description typed in admin (skipped when it is only the default text).
+const cap = (t, kind) => { const title = (splitAlt(t.alt).alt || '').trim(); const plain = !title || /^(boutique |scope 13 )?(video|photo)$/i.test(title);
+  return <span className="insta-cap" aria-hidden="true"><b>{kind}</b>{!plain && <span>{title}</span>}</span> };
+
 // "Inside SCOPE 13": a photo gallery (up to 6) and a row of videos (up to 6), shown separately. Both are managed in
 // Admin → Storefront images. Only what has been added is shown; a gallery with nothing in it is hidden.
 export default function InstagramStrip() {
@@ -85,9 +89,10 @@ export default function InstagramStrip() {
   const [view, setView] = useState(null); // { list, i }
   const ig = site.social?.instagram;
   const all = (ig?.posts || []).filter(p => p.video || p.image);
-  const videos = all.filter(p => p.video).slice(0, 6);
+  const videos = all.filter(p => p.video);
   const [dead, setDead] = useState(() => new Set()); // photos whose file no longer exists are hidden instead of showing a broken icon
-  const photos = all.filter(p => !p.video && !dead.has(p.image)).slice(0, 6);
+  const photos = all.filter(p => !p.video && !dead.has(p.image));
+  // Six of each here; "View all" opens the /reels and /gallery pages with the rest.
   return (
     <section className="insta ivory-sec" id="reels" aria-labelledby="ig-h">
       <Reveal className="insta-head">
@@ -100,34 +105,76 @@ export default function InstagramStrip() {
       {videos.length > 0 && <div className="insta-block insta-reels">
         <div className="insta-bh"><h3>Reel Gallery</h3><span>{videos.length} {videos.length === 1 ? 'REEL' : 'REELS'}</span></div>
         <ul className="insta-grid">
-          {videos.map((t, i) => {
+          {videos.slice(0, 6).map((t, i) => {
             return (
               <Reveal as="li" key={t.video + i} delay={(i % 3) * 0.1}>
                 <div className="insta-tile insta-click" onClick={() => setView({ list: videos, i })} role="button" tabIndex={0} aria-label="Play reel full screen" onKeyDown={e => { if (e.key === 'Enter') setView({ list: videos, i }) }}>
                   <Reel post={t} label={splitAlt(t.alt).alt || 'SCOPE 13 video'} fallbackUrl={ig?.url} />
+                  {cap(t, 'REEL')}
                   {t.href && <a className="insta-open" onClick={e => e.stopPropagation()} href={t.href} target="_blank" rel="noopener noreferrer" aria-label="Open this post on Instagram">↗</a>}
                 </div>
               </Reveal>
             );
           })}
         </ul>
+        {videos.length > 6 && <div className="insta-more"><Link className="insta-more-btn" to="/reels">VIEW ALL REELS <span>({videos.length})</span></Link></div>}
       </div>}
       {photos.length > 0 && <div className="insta-block insta-photos">
         <div className="insta-bh"><h3>Photo Gallery</h3><span>{photos.length} {photos.length === 1 ? 'PHOTO' : 'PHOTOS'}</span></div>
         <ul className="insta-grid">
-          {photos.map((t, i) => {
+          {photos.slice(0, 6).map((t, i) => {
             return (
               <Reveal as="li" key={t.image + i} delay={(i % 3) * 0.1}>
                 <div className="insta-tile insta-click" onClick={() => setView({ list: photos, i })} role="button" tabIndex={0} aria-label="View photo full screen" onKeyDown={e => { if (e.key === 'Enter') setView({ list: photos, i }) }}>
                   <img src={t.image} onError={() => setDead(d => new Set(d).add(t.image))} alt={splitAlt(t.alt).alt || 'SCOPE 13 photo'} loading="lazy" style={coverStyle(splitAlt(t.alt).pos)} />
+                  {cap(t, 'PHOTO')}
                   {t.href && <a className="insta-open" onClick={e => e.stopPropagation()} href={t.href} target="_blank" rel="noopener noreferrer" aria-label="Open this post on Instagram">↗</a>}
                 </div>
               </Reveal>
             );
           })}
         </ul>
+        {photos.length > 6 && <div className="insta-more"><Link className="insta-more-btn" to="/gallery">VIEW ALL PHOTOS <span>({photos.length})</span></Link></div>}
       </div>}
       {view && <Viewer items={view.list} start={view.i} onClose={() => setView(null)} />}
     </section>
   );
 }
+
+// /gallery and /reels: everything from Admin → Reels & Photo Gallery on its own page (two per row on phones, three on desktop).
+function MediaPage({ video }) {
+  const { site } = useApp();
+  const [view, setView] = useState(null);
+  const ig = site.social?.instagram;
+  const ready = !!site.social;
+  const items = (ig?.posts || []).filter(p => video ? p.video : p.image && !p.video);
+  const word = video ? 'reel' : 'photo';
+  return (
+    <div className="catalog gallery-page">
+      <header className="cat-hero"><div className="cat-hero-in">
+        <p className="eyebrow">THE STORE</p>
+        <h1 className="serif">{video ? 'Reel Gallery' : 'Photo Gallery'}</h1>
+        <p className="cat-count">{ready ? `${items.length} ${items.length === 1 ? word : `${word}s`} · tap one to ${video ? 'watch' : 'see'} it full screen` : '\u00a0'}</p>
+      </div></header>
+      <div className={`insta-block ${video ? 'insta-reels' : 'insta-photos'} gal-all`}>
+        {!ready && <p className="muted">Loading {word}s…</p>}
+        {ready && !items.length && <div className="empty"><p className="serif big">No {word}s yet.</p><Link className="btn" to="/">BACK TO HOME</Link></div>}
+        <ul className="insta-grid">
+          {items.map((t, i) => (
+            <li key={(t.video || t.image) + i}>
+              <div className="insta-tile insta-click" onClick={() => setView(i)} role="button" tabIndex={0} aria-label={video ? 'Play reel full screen' : 'View photo full screen'} onKeyDown={e => { if (e.key === 'Enter') setView(i) }}>
+                {video ? <Reel post={t} label={splitAlt(t.alt).alt || 'SCOPE 13 video'} fallbackUrl={ig?.url} />
+                  : <img src={t.image} alt={splitAlt(t.alt).alt || 'SCOPE 13 photo'} loading={i < 6 ? 'eager' : 'lazy'} style={coverStyle(splitAlt(t.alt).pos)} />}
+                {cap(t, word.toUpperCase())}
+                {t.href && <a className="insta-open" onClick={e => e.stopPropagation()} href={t.href} target="_blank" rel="noopener noreferrer" aria-label="Open this post on Instagram">↗</a>}
+              </div>
+            </li>))}
+        </ul>
+        {ready && items.length > 0 && <div className="insta-more"><Link className="insta-more-btn" to="/#reels">BACK TO HOME</Link></div>}
+      </div>
+      {view != null && <Viewer items={items} start={view} onClose={() => setView(null)} />}
+    </div>
+  );
+}
+export const GalleryPage = () => <MediaPage />;
+export const ReelsPage = () => <MediaPage video />;

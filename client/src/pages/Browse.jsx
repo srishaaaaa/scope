@@ -12,24 +12,21 @@ export function Shop() {
 }
 
 export function Collections() {
-  const { catalog } = useApp();
-  const { collections, status } = catalog;
+  const { catalog, site } = useApp();
+  const { categories, status } = catalog;
+  const picked = site.homepage?.categories;
+  const rows = picked?.length ? picked.map(s => categories.find(c => c.slug === s)).filter(Boolean) : categories;
   return (
     <div className="catalog">
-      <header className="cat-hero"><div className="cat-hero-in"><p className="eyebrow">CATEGORIES</p><h1 className="serif">Choose your world.</h1></div></header>
-      <div className="col-grid">
+      <header className="cat-hero desk-only"><div className="cat-hero-in"><p className="eyebrow">THE SHOP</p><p className="serif cat-h1" aria-hidden="true">Shop by <em>category</em></p>
+        <p className="cat-count">{rows.length ? `${rows.length} categories · shirts, jeans, jackets and more` : '\u00a0'}</p></div></header>
+      <section className="catlist" aria-labelledby="catlist-h">
+        <h1 id="catlist-h">CATEGORIES</h1>
         {status === 'loading' && <p className="muted">Loading categories…</p>}
-        {collections.map((c, i) => (
-          <Reveal key={c.slug} delay={(i % 3) * 0.08}>
-            <Link to={`/collections/${c.slug}`} className="col-card" data-cursor="EXPLORE">
-              <span className="col-img"><ProductMedia p={{ slug: c.cover?.slug || c.slug, name: c.name, image: c.hero_image || c.cover?.image, image_pos: c.hero_pos }} view={i % 4} eager={i < 6} /></span>
-              <span className="col-txt"><span className="eyebrow">{c.product_count} {c.product_count === 1 ? 'piece' : 'pieces'}</span><span className="serif">{c.name}</span></span>
-            </Link>
-          </Reveal>
-        ))}
-      </div>
-      {status === 'ready' && !collections.length && <div className="empty"><p className="serif big">No categories yet.</p></div>}
-      {status === 'error' && <div className="empty"><p className="serif big">Categories could not be loaded.</p></div>}
+        <ul>{rows.map((c, i) => <li key={c.slug}><Link to={`/shop?category=${c.slug}`}><ProductMedia p={{ slug: c.slug, name: c.name, image: c.image_url || c.cover_image, image_pos: c.image_pos }} view={i % 4} /><span>{c.name}</span></Link></li>)}</ul>
+        {status === 'ready' && !rows.length && <p className="serif big">No categories yet.</p>}
+        {status === 'error' && <p className="serif big">Categories could not be loaded.</p>}
+      </section>
     </div>
   );
 }

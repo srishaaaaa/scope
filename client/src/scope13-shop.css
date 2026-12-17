@@ -1,0 +1,174 @@
+/* Shop filter row, categories page, wishlist suggestions, phone product controls and checkout extras: layout from the reference app, in SCOPE's colours. */
+
+/* from styles.css */
+.related.wish-more { padding-top: 56px }
+.related.wish-more h2 { color: #242424; font-size: clamp(24px, 2.6vw, 38px); margin-bottom: 18px }
+@media (max-width: 859px) {
+  .related.wish-more { padding-top: 34px }
+  .related.wish-more h2 { font-size: 22px; margin-bottom: 12px }
+}
+.related.wish-more .wish-load { margin-top: 26px }
+
+/* from boutique base.css */
+.catlist { max-width: 1100px; margin: 0 auto; padding: 120px 20px 56px }
+.catlist h1 { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; font: 800 12px/1.2 var(--display); letter-spacing: .28em; color: #8a8a8a }
+.catlist h1::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(36, 36, 36, .45), transparent) }
+.catlist ul { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px }
+.catlist li a { display: block; position: relative; aspect-ratio: 3 / 4; border-radius: 16px; overflow: hidden; background: #242424; box-shadow: 0 8px 20px rgba(16, 16, 16, .12); text-decoration: none }
+.catlist li a > :not(span) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.catlist li a > span { position: absolute; left: 0; right: 0; bottom: 0; padding: 34px 10px 12px; text-align: center; font: 500 18px/1.2 var(--serif); color: #fff; background: linear-gradient(transparent, rgba(16, 16, 16, .82)) }
+@media (max-width: 699px) {
+  .catlist { padding: 24px 14px 32px }
+  .catlist ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+  .catlist li a { border-radius: 12px }
+  .catlist li a > span { font-size: 15px; padding: 28px 8px 9px }
+}
+
+/* from nav.css */
+.catalog .cat-hero, .catalog .cat-hero.with-banner { min-height: 0; display: block; padding: clamp(130px, 15vw, 190px) var(--pad) clamp(28px, 4vw, 52px); color: var(--ink-d, #211714); border-radius: 0; background: none; overflow: visible }
+.catalog .cat-hero-in { gap: 14px; max-width: 1500px; margin-inline: auto }
+.catalog .cat-hero h1 { font-weight: 500; font-size: clamp(30px, 3.8vw, 56px); letter-spacing: -.01em; line-height: 1.05 }
+.catalog .cat-hero .eyebrow { font-size: 11px; letter-spacing: .32em; color: var(--antique, #c6a052) }
+.catalog .cat-hero-in::after { content: ''; display: block; width: 48px; height: 1px; background: var(--antique, #c6a052); margin-top: 10px }
+.auth2 .auth-need { margin: 4px 0 14px; padding: 10px 14px; border-radius: 12px; background: #f4f4f4; border: 1px solid #e2e2e2; color: #242424; font-size: .9rem; line-height: 1.4 }
+.catalog .cat-hero, .catalog .cat-hero.with-banner { position: relative; margin: 96px var(--pad) 0; padding: clamp(40px, 5vw, 64px) clamp(28px, 4vw, 64px) clamp(30px, 4vw, 48px); border-radius: 40px; border: 1px solid rgba(36, 36, 36, .5); background: radial-gradient(120% 120% at 80% 0%, #f7eadb 0%, #f3e3d0 55%, #ecd9c4 100%); box-shadow: 0 30px 70px -40px rgba(90, 21, 96, .35) }
+.catalog .cat-hero::before, .catalog .cat-hero::after { content: '◆'; position: absolute; font-size: 12px; color: #a8843a; left: 16px; top: 16px }
+.catalog .cat-hero::after { right: 16px; left: auto; bottom: 16px; top: auto }
+.catalog .cat-hero h1 { font-family: var(--serif); font-weight: 500; font-size: clamp(44px, 6.4vw, 96px); letter-spacing: -.01em }
+.catalog .cat-hero-in::after { width: 270px; height: 1px; background: linear-gradient(90deg, #C6A052, transparent); margin-top: 14px }
+.catalog .cat-hero, .catalog .cat-hero.with-banner { margin: 0 var(--pad) }
+.catalog .cat-hero h1 { text-transform: none }
+.rv-after { max-width: 460px; margin: 22px auto 26px; padding: 22px 26px; border: 1px solid rgba(36, 36, 36, .55); border-radius: 22px; background: rgba(255, 255, 255, .9); text-align: center; box-shadow: 0 18px 50px rgba(16, 16, 16, .12) }
+.rv-after h3 { margin: 4px 0 10px; font-size: 24px }
+.rv-after ul { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 4px; font-weight: 600 }
+.cat-count, .catalog .desk-only { display: none }
+@media (max-width: 699px) {
+  .catalog .cat-bar { display: contents }
+  .catalog .cat-hero h1 em { font-style: inherit; color: inherit }
+}
+@media (min-width: 700px) {
+  html body .catalog .cat-hero, html body .catalog .cat-hero.with-banner { display: block; min-height: 0; width: auto; max-width: none; margin: 0; padding: 44px var(--pad) 0; border: 0; border-radius: 0; background: none; box-shadow: none }
+  html body .catalog .cat-hero::before, html body .catalog .cat-hero::after, html body .catalog .cat-hero-in::after { display: none }
+  html body .catalog .cat-hero-in { display: block; padding: 0; margin: 0; max-width: none }
+  html body .catalog .cat-hero .eyebrow { display: flex; align-items: center; gap: 16px; margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .3em; color: #6b6b6b }
+  html body .catalog .cat-hero .eyebrow::before { content: ''; width: 30px; height: 1px; background: currentColor }
+  html body .catalog .cat-hero h1, html body .catalog .cat-hero .cat-h1 { margin: 16px 0 12px; font-family: var(--display); font-weight: 800; font-size: clamp(44px, 4.4vw, 72px); line-height: 1.04; letter-spacing: -.03em; color: #242424; text-transform: none }
+  html body .catalog .cat-hero h1 em, html body .catalog .cat-hero .cat-h1 em { font-style: normal; color: #8a8a8a }
+  html body .catalog .cat-hero .cat-intro, html body .catalog .cat-hero .ph-title { display: none }
+  html body .catalog .cat-count { display: block; margin: 0; font-size: 17px; color: #3d3d3d }
+  html body .catalog .desk-only { display: block }
+  html body .catalog:has(.desk-only) .catlist h1 { display: none }
+  html body .catalog .catlist { padding-top: 30px }
+  html body .catalog .cat-bar { display: flex; align-items: center; gap: 16px; width: auto; max-width: none; margin: 28px 0 34px; padding: 0 var(--pad) }
+  html body .catalog .cat-bar .cat-search { flex: 1; max-width: none; margin: 0; padding: 0 }
+  html body .catalog .cat-bar .cat-search svg { left: 22px; color: #3d3d3d }
+  html body .catalog .cat-bar .cat-search input { height: 56px; padding-left: 54px !important; border: 1px solid rgba(36, 36, 36, .55) !important; background: #ffffff !important; font-size: 17px; box-shadow: none !important }
+  html body .catalog .cat-bar .cat-search .cs-x { right: 12px }
+  html body .catalog .cat-bar .cat-tabs { display: none }
+  html body .catalog .cat-bar .toolbar { position: static; flex: none; display: block; padding: 0; margin: 0; border: 0; background: none; backdrop-filter: none }
+  html body .catalog .cat-bar .toolbar > p { display: none }
+  html body .catalog .cat-bar .toolbar-r { display: flex; align-items: center; gap: 16px }
+  html body .catalog .cat-bar .cat-sel { display: block }
+  html body .catalog .cat-bar .sel { position: relative }
+  html body .catalog .cat-bar .sel::after { content: '▾'; position: absolute; right: 22px; top: 50%; transform: translateY(-50%); font-size: 16px; color: #3d3d3d; pointer-events: none }
+  html body .catalog .cat-bar .sel select { -webkit-appearance: none; appearance: none; width: 240px; height: 56px; padding: 0 46px 0 22px; border-radius: 999px; border: 1px solid rgba(36, 36, 36, .55); background: #ffffff; color: #242424; font-size: 17px; cursor: pointer }
+  html body .catalog .cat-bar .sel select:focus, html body .catalog .cat-bar .cat-search input:focus { outline: none; border-color: #8a8a8a !important; box-shadow: 0 0 0 3px rgba(36, 36, 36, .18) !important }
+}
+.pdrop { display: none }
+@media (min-width: 700px) {
+  html body .catalog .cat-bar .sel { display: none }
+  html body .catalog .cat-bar .pdrop { display: block; position: relative }
+  .pdrop-btn { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 240px; height: 56px; padding: 0 22px; border-radius: 999px; border: 1px solid rgba(36, 36, 36, .55); background: #ffffff; color: #242424; font: inherit; font-size: 17px; cursor: pointer; transition: border-color .2s, box-shadow .2s }
+  .pdrop-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .pdrop-btn svg { flex: none; color: #6b6b6b; transition: transform .25s }
+  .pdrop-btn:hover, .pdrop-btn:focus-visible, .pdrop.open .pdrop-btn { outline: none; border-color: #8a8a8a; box-shadow: 0 0 0 3px rgba(36, 36, 36, .18) }
+  .pdrop.open .pdrop-btn svg { transform: rotate(180deg) }
+  .pdrop-list { position: absolute; z-index: 40; top: calc(100% + 8px); left: 0; min-width: 100%; max-height: 380px; overflow: auto; margin: 0; padding: 8px; list-style: none; background: #ffffff; border: 1px solid rgba(36, 36, 36, .4); border-radius: 20px; box-shadow: 0 24px 48px -18px rgba(16, 16, 16, .35), 0 2px 6px rgba(16, 16, 16, .06); animation: pdrop-in .16s ease-out }
+  .pdrop-list li { position: relative; padding: 11px 38px 11px 16px; border-radius: 12px; font-size: 15.5px; color: #242424; white-space: nowrap; cursor: pointer }
+  .pdrop-list li.hi { background: #f0f0f0 }
+  .pdrop-list li.on { background: #242424; color: #fff; font-weight: 600 }
+  .pdrop-list li.on::after { content: ''; position: absolute; right: 16px; top: 50%; width: 6px; height: 11px; margin-top: -7px; border: solid #ffffff; border-width: 0 2px 2px 0; transform: rotate(45deg) }
+  .pdrop-list::-webkit-scrollbar { width: 8px }
+  .pdrop-list::-webkit-scrollbar-thumb { background: rgba(36, 36, 36, .4); border-radius: 8px }
+}
+@keyframes pdrop-in { from { opacity: 0; transform: translateY(-4px) } to { opacity: 1; transform: none } }
+
+/* from shopapp.css */
+@media (max-width: 699px) {
+  .catalog .cat-hero, .cart-page > h1.serif { background: none !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; margin: 0 !important; min-height: 0 !important }
+  .catalog .cat-hero::before, .catalog .cat-hero::after, .catalog .cat-hero-in::before, .catalog .cat-hero-in::after { display: none !important }
+  .catalog .cat-hero-in { background: none !important; border: 0 !important; box-shadow: none !important; padding: 84px 18px 8px !important; margin: 0 !important; min-height: 0 !important }
+  .catalog .cat-hero-in .eyebrow { display: none !important }
+  .catalog .cat-hero-in h1 { font-size: 30px !important; color: #555555 !important; line-height: 1.1; margin: 0 !important; letter-spacing: 0 !important }
+  .catalog .cat-hero-in .cat-intro { color: #5f4a60 !important; font-size: 13px !important; margin: 4px 0 0 !important; font-style: italic }
+  .catalog .cat-hero-in:has(.ph-title) h1 { display: none !important }
+}
+@media (max-width: 699px) {
+  .catalog .cat-hero-in { padding-top: 18px !important }
+}
+.pdp-top, .sb-wish { display: none }
+@media (max-width: 699px) {
+  .pdp-top { display: flex; position: absolute; top: 10px; left: 12px; right: 12px; z-index: 5; gap: 8px; pointer-events: none }
+  .pdp-top span { flex: 1 }
+  .pdp-top button { pointer-events: auto; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; border: 0; background: rgba(16, 16, 16, .55); color: #fff; backdrop-filter: blur(6px) }
+  .pdp-top button.on { color: #ff8a8a }
+  .pdp-wrap .sticky-buy .sb-info { display: none !important }
+  .sb-wish { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 1; height: 46px; border-radius: 12px; border: 1.5px solid #242424; background: #fff; color: #242424 !important; font-size: 12.5px; font-weight: 800 }
+  .sb-wish.on { background: #eeeeee }
+}
+@media (max-width: 699px) {
+  .pdp-wrap .sticky-buy button.sb-wish { background: #fff !important; border: 1.5px solid #242424 !important; color: #242424 !important; margin-left: 0 !important; flex: 1; padding: 0 8px !important; letter-spacing: 0 !important }
+  .pdp-wrap .sticky-buy button.sb-wish.on { background: #eeeeee !important }
+}
+.co-paybox, .co-ship { display: none }
+@media (max-width: 699px) {
+  .co-pb-h { display: block; margin: 10px 0 6px; font-size: 13px; font-weight: 800; color: #242424 }
+  .co-paybox { display: block; margin: 14px 0 12px; padding: 4px 12px 10px; border-radius: 14px; background: #fff; border: 1px solid rgba(36, 36, 36, .12) }
+  .co-paybox > div { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 0 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid rgba(36, 36, 36, .08) }
+  .co-paybox > div i { grid-row: span 2; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #242424; box-shadow: inset 0 0 0 3px #fff; background: #242424 }
+  .co-paybox > div b { font-size: 13px; color: #242424 }
+  .co-paybox > div small { font-size: 11px; color: #828282 }
+  .co-pb-note { margin: 8px 0 0; font-size: 11px; color: #828282 }
+}
+@media (max-width: 699px) {
+  .checkout.co2 .co-ship { display: block !important; margin-top: 4px }
+  .co-paybox > div i { background: none !important; box-shadow: none !important; border: 0 !important; color: #242424; width: 18px; height: 18px }
+  .co-paybox > div i::before { content: '✓'; font-style: normal; font-weight: 800; font-size: 14px }
+}
+.gallery .stage-dots { display: none }
+@media (max-width: 699px) {
+  html body .gallery .stage-dots { position: absolute; left: 0; right: 0; bottom: 34px; z-index: 3; display: flex; justify-content: center; gap: 2px }
+  html body .gallery .stage-dots button { width: 22px; height: 22px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer }
+  html body .gallery .stage-dots button::before { content: ''; width: 7px; height: 7px; border-radius: 999px; background: rgba(255, 255, 255, .7); box-shadow: 0 0 0 1px rgba(16, 16, 16, .35); transition: width .3s, background .3s }
+  html body .gallery .stage-dots button.on::before { width: 20px; background: #ffffff }
+}
+.catalog .cat-search { position: relative; display: flex; align-items: center; max-width: 560px; margin: 0 auto 14px; padding: 0 var(--pad, 18px) }
+.catalog .cat-search svg { position: absolute; left: calc(var(--pad, 18px) + 16px); color: #555555; pointer-events: none }
+html body .catalog .cat-search input { width: 100%; height: 48px; padding: 0 44px 0 46px !important; border-radius: 999px !important; border: 1px solid rgba(60, 60, 60, .3) !important; background: #fff !important; color: #242424 !important; font: 500 14.5px var(--sans); box-shadow: 0 8px 22px -18px rgba(16, 16, 16, .5); outline: none; -webkit-appearance: none; appearance: none }
+html body .catalog .cat-search input:focus { border-color: #8a8a8a !important; box-shadow: 0 0 0 3px rgba(120, 120, 120, .2) }
+html body .catalog .cat-search input::-webkit-search-cancel-button { display: none }
+.catalog .cat-search .cs-x { position: absolute; right: calc(var(--pad, 18px) + 8px); width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(36, 36, 36, .07); color: #242424; font-size: 12px; cursor: pointer }
+@media (max-width: 699px) {
+  html body .catalog .cat-search { padding: 0 16px; margin: 4px 0 10px; max-width: none }
+  html body .catalog .cat-search svg { left: 32px }
+  html body .catalog .cat-search .cs-x { right: 24px }
+}
+@media (max-width: 699px) {
+  html body .pdp .gallery .stage-dots { display: none !important }
+}
+html body .catalog .center.cat-more { padding: 26px 0 0 !important; margin: 0 !important }
+html body .catalog .related.wish-more .wish-load { padding: 0 !important; margin-top: 22px !important }
+@media (max-width: 699px) {
+  html body .catalog .center.cat-more { padding-top: 20px !important }
+}
+
+/* the extra phone headings in the ported pages are not needed: these pages keep their own headings */
+.ph-title { display: none !important }
+@media (max-width: 699px) {
+  /* back / share / heart sit on the photo, not at the top of the page under the header */
+  html body .pdp-wrap .pdp { position: relative }
+  html body .pdp .stage-count { mix-blend-mode: normal; padding: 6px 12px; border-radius: 999px; background: rgba(16, 16, 16, .65) !important; color: #fff !important; letter-spacing: .12em }
+  /* category and sort as two pills */
+  html body .catalog .toolbar { background: none !important; border: 0 !important; padding-block: 4px 10px !important }
+  html body .catalog .toolbar .toolbar-r .sel select { width: 100%; height: 46px; padding: 0 14px !important; border: 1px solid rgba(36, 36, 36, .18) !important; border-radius: 999px !important; background: #fff !important; letter-spacing: 0 }
+}

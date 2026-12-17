@@ -16,8 +16,23 @@ const slidesOf = (p, color) => {
   const mine = p.images.filter(im => im.color && color && im.color.toLowerCase() === color.toLowerCase());
   const general = p.images.filter(im => !im.color);
   const list = mine.length ? [...mine, ...general] : general.length ? general : p.images;
-  return list.map(im => ({ p: { ...p, image: im.url, image_pos: im.focusX != null ? `${im.focusX}% ${im.focusY}%` : null, name: im.alt || p.name }, view: 0 }));
+  // Alt text: the photo's own description when it says more than the product name, otherwise name, colour and category.
+  const altOf = (im, i) => { const a = (im.alt || '').trim(); if (a.length > 3 && a.toLowerCase() !== p.name.toLowerCase()) return a; return [p.name, im.color && `in ${im.color}`, p.category && `(${p.category})`, list.length > 1 && `photo ${i + 1} of ${list.length}`].filter(Boolean).join(' ') };
+  return list.map((im, i) => ({ p: { ...p, image: im.url, image_pos: im.focusX != null ? `${im.focusX}% ${im.focusY}%` : null, name: altOf(im, i) }, view: 0 }));
 };
+
+// Horizontal swipe on touch screens: next / previous, looping from the last photo back to the first.
+function swipeHandlers(N, setIndex, onSwiped) {
+  let x0 = null, y0 = null;
+  return {
+    onTouchStart: e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY },
+    onTouchEnd: e => {
+      if (x0 == null || N < 2) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { setIndex(i => (i + (dx < 0 ? 1 : N - 1)) % N); onSwiped?.(dx < 0 ? 1 : -1) }
+    },
+  };
+}
 
 function Lightbox({ p, color, index, setIndex, onClose }) {
   const slides = slidesOf(p, color), N = slides.length;
@@ -30,7 +45,7 @@ function Lightbox({ p, color, index, setIndex, onClose }) {
     <motion.div ref={ref} className="lightbox" role="dialog" aria-modal="true" aria-label={`${p.name} images`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <button className="icon-btn close" onClick={onClose} aria-label="Close image viewer">✕</button>
       <button className="icon-btn nav prev" onClick={() => setIndex(i => (i + N - 1) % N)} aria-label="Previous image">‹</button>
-      <AnimatePresence mode="wait"><motion.div key={index} className="lb-img" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}><ProductMedia p={slides[index].p} view={slides[index].view} /></motion.div></AnimatePresence>
+      <AnimatePresence mode="wait"><motion.div key={index} className="lb-img" {...swipeHandlers(N, setIndex)} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}><ProductMedia p={slides[index].p} view={slides[index].view} /></motion.div></AnimatePresence>
       <button className="icon-btn nav next" onClick={() => setIndex(i => (i + 1) % N)} aria-label="Next image">›</button>
       <p className="lb-count" aria-live="polite">{index + 1} / {N}</p>
     </motion.div>
@@ -40,27 +55,44 @@ function Lightbox({ p, color, index, setIndex, onClose }) {
 function Gallery({ p, color }) {
   const slides = slidesOf(p, color), N = slides.length;
   const [index, setIndex] = useState(0);
+  const [dir, setDir] = useState(1);
+  const [drag, setDrag] = useState(0);
   const [zoom, setZoom] = useState(false);
   const [pan, setPan] = useState({ x: 50, y: 50 });
   const [hover, setHover] = useState(false);
   const fine = useFinePointer(), reduced = useReduced();
-  const touch = useRef(null);
+  const t = useRef(null), swiped = useRef(false);
+  const go = (step) => { if (N < 2) return; setDir(step); setIndex(i => (i + step + N) % N) };
+  const pick = i => { setDir(i > index ? 1 : -1); setIndex(i) };
+  useEffect(() => { setIndex(0) }, [color]); // eslint-disable-line
   return (
     <div className="gallery">
       <ul className="thumbs" aria-label="Product images">
-        {slides.map((s, i) => <li key={i}><button className={i === index ? 'on' : ''} onClick={() => setIndex(i)} aria-label={`Show image ${i + 1}`} aria-current={i === index}><ProductMedia p={s.p} view={s.view} /></button></li>)}
+        {slides.map((s, i) => <li key={i}><button className={i === index ? 'on' : ''} onClick={() => pick(i)} aria-label={`Show image ${i + 1}`} aria-current={i === index}><ProductMedia p={s.p} view={s.view} /></button></li>)}
       </ul>
-      <div className="stage" data-cursor="ZOOM" role="button" tabIndex={0} aria-label="Open full-screen image viewer" onClick={() => setZoom(true)} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setZoom(true))}
+      <div className="stage" data-cursor="ZOOM" role="button" tabIndex={0} aria-label={`Image ${index + 1} of ${N}. Open full-screen image viewer`}
+        onClick={() => { if (swiped.current) { swiped.current = false; return } setZoom(true) }}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setZoom(true) } else if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1) }}
         onPointerMove={fine && !reduced ? e => { const r = e.currentTarget.getBoundingClientRect(); setPan({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }) } : undefined}
         onPointerEnter={() => setHover(true)} onPointerLeave={() => { setPan({ x: 50, y: 50 }); setHover(false) }}
-        onTouchStart={e => { touch.current = e.touches[0].clientX }}
-        onTouchEnd={e => { if (touch.current == null) return; const d = e.changedTouches[0].clientX - touch.current; if (Math.abs(d) > 45) setIndex(i => (i + (d < 0 ? 1 : N - 1)) % N); touch.current = null }}>
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div key={index} className="stage-img" initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
+        onTouchStart={e => { t.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, h: null }; swiped.current = false }}
+        onTouchMove={e => { const s = t.current; if (!s || N < 2) return; const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y; if (s.h == null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) s.h = Math.abs(dx) > Math.abs(dy); if (s.h) setDrag(dx) }}
+        onTouchEnd={e => { const s = t.current; t.current = null; setDrag(0); if (!s || !s.h) return; const dx = e.changedTouches[0].clientX - s.x; swiped.current = true; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1) }}
+        onTouchCancel={() => { t.current = null; setDrag(0) }}>
+        <AnimatePresence mode="popLayout" initial={false} custom={dir}>
+          <motion.div key={index} className="stage-img" custom={dir}
+            variants={{ enter: d => ({ opacity: 0.4, x: reduced ? 0 : `${d * 40}%` }), show: { opacity: 1, x: 0 }, leave: d => ({ opacity: 0, x: reduced ? 0 : `${d * -40}%` }) }}
+            initial="enter" animate="show" exit="leave" transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
+            style={drag ? { translate: `${drag * 0.6}px 0` } : undefined}>
             <div className="pan" style={fine && !reduced ? { transform: `scale(${hover ? 1.12 : 1}) translate(${(50 - pan.x) * 0.06}%, ${(50 - pan.y) * 0.06}%)` } : undefined}><ProductMedia p={slides[index].p} view={slides[index].view} /></div>
           </motion.div>
         </AnimatePresence>
-        <span className="stage-count" aria-hidden="true">{index + 1} / {N}</span>
+        {N > 1 && <>
+          <span className="stage-count" aria-hidden="true">{index + 1} / {N}</span>
+          <div className="stage-dots" role="tablist" aria-label="Choose image" onClick={e => e.stopPropagation()}>
+            {slides.map((_, i) => <button key={i} type="button" role="tab" aria-selected={i === index} aria-label={`Image ${i + 1} of ${N}`} className={i === index ? 'on' : ''} onClick={() => pick(i)} />)}
+          </div>
+        </>}
       </div>
       <AnimatePresence>{zoom && <Lightbox p={p} color={color} index={index} setIndex={setIndex} onClose={() => setZoom(false)} />}</AnimatePresence>
     </div>
@@ -139,6 +171,12 @@ export default function Product() {
     <div className="pdp-wrap">
       <nav className="crumbs" aria-label="Breadcrumb"><Link to="/shop">Shop</Link><span aria-hidden="true">/</span>{p.category && <><Link to={`/shop?category=${p.category_slug}`}>{p.category}</Link><span aria-hidden="true">/</span></>}<span aria-current="page">{p.name}</span></nav>
       <div className="pdp">
+        <div className="pdp-top" aria-label="Product actions">
+          <button type="button" onClick={() => (window.history.length > 1 ? window.history.back() : (window.location.href = '/shop'))} aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+          <span />
+          {typeof navigator !== 'undefined' && navigator.share && <button type="button" onClick={() => navigator.share({ title: p.name, url: window.location.href }).catch(() => {})} aria-label="Share"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7" /></svg></button>}
+          <button type="button" className={liked ? 'on' : ''} onClick={() => toggleWish(p.slug, p.name)} aria-pressed={liked} aria-label={liked ? 'Remove from wishlist' : 'Save to wishlist'}><svg width="18" height="18" viewBox="0 0 24 24" fill={liked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.3A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3Z" /></svg></button>
+        </div>
         <Gallery key={color || 'all'} p={p} color={color} />
         <div className="pdp-info">
           <p className="eyebrow">{p.category}</p>
@@ -191,7 +229,8 @@ export default function Product() {
       <RecentlyViewed current={p} />
 
       <div className="sticky-buy" aria-hidden={false}>
-        <div><strong>{inr(p.price)}</strong><span className="muted small"> {p.name}</span></div>
+        <div className="sb-info"><strong>{inr(variant?.price ?? p.price)}</strong><span className="muted small"> {p.name}</span></div>
+        <button type="button" className={`sb-wish ${liked ? 'on' : ''}`} onClick={() => toggleWish(p.slug, p.name)} aria-pressed={liked}><svg width="17" height="17" viewBox="0 0 24 24" fill={liked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.3A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3Z" /></svg>{liked ? 'In Wishlist' : 'Add to Wishlist'}</button>
         <button className="btn solid" onClick={variant ? add : () => { document.querySelector('.pdp-info fieldset:last-of-type')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Please select a size.') }} disabled={variant && variant.stock < 1}>{variant ? label : 'SELECT SIZE'}</button>
       </div>
     </div>

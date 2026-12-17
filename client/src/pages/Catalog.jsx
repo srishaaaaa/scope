@@ -4,19 +4,55 @@ import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import { toQuery, useFilters } from '../lib/filters';
 import { api } from '../lib/api';
 import ProductCard, { CardSkeletons } from '../components/ProductCard3D';
-import FilterDrawer, { ActiveFilters } from '../components/FilterDrawer';
 
 const PAGE = 12;
 const SORTS = [['featured', 'Featured'], ['newest', 'Newest'], ['price-asc', 'Price: low to high'], ['price-desc', 'Price: high to low']];
+// "The Collection" → The <em>Collection</em>: the last word of a page title is set in gold (desktop header).
+export const twoTone = t => { const w = String(t || '').trim().split(' '); return w.length < 2 ? t : <>{w.slice(0, -1).join(' ')} <em>{w[w.length - 1]}</em></> };
+// Desktop dropdown in the shop row (the browser's own list cannot be styled). Phones use the native select instead.
+function Drop({ value, options, onChange, label }) {
+  const [open, setOpen] = useState(false); const [hi, setHi] = useState(0); const box = useRef(null);
+  const cur = options.find(([v]) => v === value) || options[0];
+  useEffect(() => {
+    if (!open) return;
+    const out = e => { if (!box.current?.contains(e.target)) setOpen(false) };
+    document.addEventListener('mousedown', out); return () => document.removeEventListener('mousedown', out);
+  }, [open]);
+  const show = () => { setHi(Math.max(0, options.findIndex(([v]) => v === value))); setOpen(true) };
+  const pick = v => { setOpen(false); if (v !== value) onChange(v); box.current?.querySelector('button')?.focus() };
+  const key = e => {
+    if (!open) { if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); show() } return }
+    if (e.key === 'Escape') { e.preventDefault(); setOpen(false) }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setHi(i => Math.min(options.length - 1, i + 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(i => Math.max(0, i - 1)) }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(options[hi][0]) }
+    else if (e.key === 'Tab') setOpen(false);
+  };
+  useEffect(() => { if (open) box.current?.querySelector('.pdrop-list li.hi')?.scrollIntoView({ block: 'nearest' }) }, [hi, open]);
+  return (
+    <div className={`pdrop${open ? ' open' : ''}`} ref={box}>
+      <button type="button" className="pdrop-btn" aria-haspopup="listbox" aria-expanded={open} aria-label={`${label}: ${cur[1]}`} onClick={() => open ? setOpen(false) : show()} onKeyDown={key}>
+        <span>{cur[1]}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      {open && <ul className="pdrop-list" role="listbox" aria-label={label}>
+        {options.map(([v, l], i) => <li key={v || 'all'} role="option" aria-selected={v === value} className={`${v === value ? 'on' : ''}${i === hi ? ' hi' : ''}`} onMouseEnter={() => setHi(i)} onMouseDown={e => { e.preventDefault(); pick(v) }}>{l}</li>)}
+      </ul>}
+    </div>
+  );
+}
+
 const NO_FACETS = { categories: [], styles: [], materials: [], sizes: [], colors: [], maxPrice: 0 };
 
 // Shared by /shop, /collections/:slug and /search. `base` = { collection?, q? }; filtering, sorting and
 // pagination are done by the server (GET /api/products).
-export default function Catalog({ base = {}, title, eyebrow, intro, emptyNote }) {
+export default function Catalog({ base: given = {}, title, eyebrow, intro, emptyNote }) {
   const { f, set, clear, count } = useFilters();
+  // search box on the listing: narrows the pieces shown (the /search page already has its own words)
+  const [term, setTerm] = useState(''); const [find, setFind] = useState('');
+  useEffect(() => { const t = setTimeout(() => setFind(term.trim()), 300); return () => clearTimeout(t) }, [term]);
+  const base = !given.q && find ? { ...given, q: find } : given;
   const [state, setState] = useState({ items: [], total: 0, page: 1, pages: 1, facets: NO_FACETS, status: 'loading' });
   const [more, setMore] = useState(false);
-  const [drawer, setDrawer] = useState(false);
   const key = JSON.stringify([base, f]);
   if (f.flag === 'best') { title = 'Best Sellers'; eyebrow = 'SHOP'; intro = 'The pieces our customers come back for.' }
   const seq = useRef(0);
@@ -35,44 +71,52 @@ export default function Catalog({ base = {}, title, eyebrow, intro, emptyNote })
   useEffect(() => { const t = setTimeout(() => load(1, false), 120); return () => clearTimeout(t) }, [key]); // eslint-disable-line
 
   const { items, total, facets: fx, status } = state;
-  const nf = count - f.category.length; // the category is already shown by the tabs; the filter button counts the rest
-  const picked = f.category.length === 1 && !base.q && !base.collection ? fx.categories.find(c => c.slug === f.category[0]) : null;
-  if (picked) { title = picked.name; intro = `${picked.name} from SCOPE 13.` }
   const loading = status === 'loading';
   return (
     <div className="catalog">
       <header className="cat-hero">
         <div className="cat-hero-in">
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-          <h1 className="serif">{title}</h1>
+          <h1 className="serif">{twoTone(title)}</h1>
           {intro && <p className="cat-intro">{intro}</p>}
+          {intro && <p className="cat-count" aria-hidden="true">{intro}</p>}
         </div>
       </header>
+      {/* Desktop: search, category and sort sit in one row under the heading. Phones: display: contents keeps their own stacked layout. */}
+      <div className="cat-bar">
 
-      {!base.q && fx.categories.length > 0 && (
+      {!given.q && (
+        <form className="cat-search" role="search" onSubmit={e => { e.preventDefault(); setFind(term.trim()) }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+          <input type="search" value={term} onChange={e => setTerm(e.target.value)} placeholder="Search shirts, jeans, jackets…" aria-label="Search the collection" enterKeyHint="search" />
+          {term && <button type="button" className="cs-x" onClick={() => { setTerm(''); setFind('') }} aria-label="Clear search">✕</button>}
+        </form>)}
+      {!given.q && fx.categories.length > 0 && (
         <nav className="cat-tabs" aria-label="Categories">
-          <button type="button" className={!f.category.length ? 'on' : ''} aria-pressed={!f.category.length} onClick={() => set({ category: [], style: [] })}>All</button>
-          {fx.categories.map(c => <button key={c.slug} type="button" className={f.category[0] === c.slug ? 'on' : ''} aria-pressed={f.category[0] === c.slug} onClick={() => set({ category: [c.slug], style: [] })}>{c.name}</button>)}
-        </nav>)}
-      {!base.q && f.category.length === 1 && fx.styles?.length > 0 && (
-        <nav className="cat-styles" aria-label={`${picked?.name || 'Category'} styles`}>
-          <button type="button" className={!f.style.length ? 'on' : ''} aria-pressed={!f.style.length} onClick={() => set({ style: [] })}>All {picked?.name || ''}</button>
-          {fx.styles.map(s => <button key={s.name} type="button" className={f.style[0] === s.name ? 'on' : ''} aria-pressed={f.style[0] === s.name} onClick={() => set({ style: [s.name] })}>{s.name}<span>{s.count}</span></button>)}
+          <button type="button" className={!f.category.length ? 'on' : ''} aria-pressed={!f.category.length} onClick={() => set({ category: [] })}>All</button>
+          {fx.categories.map(c => <button key={c.slug} type="button" className={f.category[0] === c.slug ? 'on' : ''} aria-pressed={f.category[0] === c.slug} onClick={() => set({ category: [c.slug] })}>{c.name}</button>)}
         </nav>)}
       <div className="toolbar" role="region" aria-label="Sort and view">
-        <p className="muted small" aria-live="polite">{loading && !items.length ? 'Loading…' : `${total} ${total === 1 ? 'piece' : 'pieces'}`}</p>
-        <button type="button" className="btn s13-filter-btn" onClick={() => setDrawer(true)} aria-haspopup="dialog">FILTER{nf > 0 ? ` (${nf})` : ''}</button>
+        <p className="muted small" aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}>{loading && !items.length ? 'Loading…' : `${total} ${total === 1 ? 'piece' : 'pieces'}`}</p>
         <div className="toolbar-r">
+          {!given.q && fx.categories.length > 0 && <label className="sel cat-sel"><span className="sr">Category</span>
+            <select value={f.category[0] || ''} onChange={e => set({ category: e.target.value ? [e.target.value] : [] })} aria-label="Category"><option value="">All categories</option>{fx.categories.map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}</select></label>}
+          {!given.q && fx.categories.length > 0 && <Drop label="Category" value={f.category[0] || ''} options={[['', 'All categories'], ...fx.categories.map(c => [c.slug, c.name])]} onChange={v => set({ category: v ? [v] : [] })} />}
           <label className="sel"><span className="sr">Sort by</span>
             <select value={f.sort} onChange={e => set({ sort: e.target.value })} aria-label="Sort by">{SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <Drop label="Sort by" value={f.sort} options={SORTS} onChange={v => set({ sort: v })} />
           <div className="views" role="group" aria-label="Grid density">
             {[2, 3].map(n => <button key={n} className={f.view === n ? 'on' : ''} onClick={() => set({ view: n })} aria-pressed={f.view === n} aria-label={n === 2 ? 'Large grid' : 'Compact grid'}>{Array.from({ length: n }, (_, i) => <i key={i} />)}</button>)}
           </div>
         </div>
       </div>
+      </div>
 
-      <ActiveFilters f={f} set={set} clear={clear} count={nf} />
-      <FilterDrawer open={drawer} onClose={() => setDrawer(false)} f={f} set={set} clear={clear} count={count} facets={fx} total={total} />
+      {!given.q && f.category.length === 1 && fx.styles?.length > 0 && (
+        <nav className="cat-styles" aria-label="Styles">
+          <button type="button" className={!f.style.length ? 'on' : ''} aria-pressed={!f.style.length} onClick={() => set({ style: [] })}>All styles</button>
+          {fx.styles.map(s => <button key={s.name} type="button" className={f.style[0] === s.name ? 'on' : ''} aria-pressed={f.style[0] === s.name} onClick={() => set({ style: [s.name] })}>{s.name}<span>{s.count}</span></button>)}
+        </nav>)}
       <LayoutGroup>
         <motion.div layout className={`pgrid cols-${f.view}`}>
           {loading && !items.length && <CardSkeletons n={6} />}
@@ -88,10 +132,10 @@ export default function Catalog({ base = {}, title, eyebrow, intro, emptyNote })
 
       {status === 'error' && <div className="empty"><p className="serif big">The collection could not be loaded.</p><button className="btn" onClick={() => load(1, false)}>TRY AGAIN</button></div>}
       {status === 'ready' && !items.length && (
-        <div className="empty s13-empty"><svg width="96" height="96" viewBox="0 0 96 96" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden="true"><circle cx="44" cy="44" r="26" /><path d="m64 64 22 22M34 44h20" /></svg><p className="serif big">{count ? 'No pieces match these filters.' : emptyNote || 'No pieces here yet.'}</p>
-          {count > 0 ? <button className="btn" onClick={clear}>CLEAR FILTERS</button> : <Link className="btn" to="/shop">BROWSE ALL</Link>}</div>
+        <div className="empty"><p className="serif big">{find ? `Nothing matched “${find}”.` : count ? 'No pieces match these filters.' : emptyNote || 'No pieces here yet.'}</p>
+          {find ? <button className="btn" onClick={() => { setTerm(''); setFind('') }}>CLEAR SEARCH</button> : count > 0 ? <button className="btn" onClick={clear}>CLEAR FILTERS</button> : <Link className="btn" to="/shop">BROWSE ALL</Link>}</div>
       )}
-      {state.page < state.pages && <div className="center"><button className="btn dark" disabled={more} onClick={() => load(state.page + 1, true)}>{more ? 'LOADING…' : `LOAD MORE (${total - items.length})`}</button></div>}
+      {state.page < state.pages && <div className="center cat-more"><button className="btn dark" disabled={more} onClick={() => load(state.page + 1, true)}>{more ? 'LOADING…' : 'LOAD MORE'}</button></div>}
     </div>
   );
 }

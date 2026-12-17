@@ -21,6 +21,8 @@ import './scope13-fit.css';
 import './barcode.css';
 import './scope13-header.css';
 import './scope13-fixes.css';
+import './scope13-media.css';
+import './scope13-shop.css';
 import './admin-brand.css';
 installFitDocs();
 

@@ -11,6 +11,7 @@ import Toasts from './components/Toasts';
 import CartDrawer from './components/CartDrawer';
 import SearchOverlay from './components/SearchOverlay';
 import QuickView from './components/QuickView';
+import { GalleryPage, ReelsPage } from './components/InstagramStrip';
 import PageTransition from './components/PageTransition';
 import Home from './pages/Home';
 import SmoothScroll from './components/SmoothScroll';
@@ -115,6 +116,8 @@ export default function App() {
           <Route path="/admin/billing/:tab" element={A.pos} />
           <Route path="/about" element={<About />} />
           <Route path="/enquiry" element={<Enquiry />} />
+          <Route path="/gallery" element={<GalleryPage />} />
+          <Route path="/reels" element={<ReelsPage />} />
           <Route path="/journal" element={<Journal />} />
           <Route path="/privacy" element={<Policy slug="privacy" title="Privacy policy" />} />
           <Route path="/terms" element={<Policy slug="terms" title="Terms and conditions" />} />
