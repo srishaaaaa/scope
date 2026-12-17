@@ -351,7 +351,7 @@ body:has(.s13-hero) .site-header:not(.compact) { background: var(--stage) !impor
 .s13-foot .foot-mark { margin: 48px 0 0 !important; padding: 0 var(--pad); overflow: hidden; text-align: center }
 .s13-foot .foot-mark span { font-size: 12.2vw !important; line-height: .95 !important; letter-spacing: -.03em !important; white-space: nowrap; display: block; text-align: center }
 @media (min-width: 1800px) { .s13-foot .foot-mark span { font-size: 220px !important } }
-.adm-cover { aspect-ratio: auto !important; height: auto !important; overflow: visible !important; background: none !important }
+.adm-cover:has(.adj-box) { aspect-ratio: auto !important; height: auto !important; overflow: visible !important; background: none !important }
 .adm-cover .adj-box { border-radius: 14px }
 
 /* ---- category cards: photo area is the same 3:4 shape as the admin framing preview ---- */

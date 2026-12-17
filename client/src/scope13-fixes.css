@@ -101,3 +101,51 @@ body:has(.auth2), body:has(.auth2) #root, body:has(.auth2) main { background: #e
 .auth.auth2 .au-custom { position: absolute; left: 50%; top: 18px; max-width: 70%; max-height: 90px; translate: -50% 0; object-fit: contain }
 .dpos .dpos-brand .dpos-logo { display: block; max-height: 46px; max-width: 150px; object-fit: contain }
 .rc-logo { display: block; margin: 0 auto 6px; max-height: 56px; max-width: 60%; object-fit: contain; filter: grayscale(1) }
+
+/* quick view: a small, compact card */
+html body .quick.glass { width: min(640px, calc(100vw - 28px)) !important; height: min(440px, calc(100vh - 40px)) !important; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr) !important; overflow: hidden !important; border-radius: 20px !important }
+html body .quick.glass .quick-media { margin: 10px 0 10px 10px !important; height: calc(100% - 20px) !important; aspect-ratio: auto !important; max-height: none !important; align-self: stretch !important; border-radius: 14px }
+html body .quick.glass .quick-media > * { width: 100% !important; height: 100% !important; object-fit: cover; object-position: top center }
+html body .quick.glass .quick-body { display: flex; flex-direction: column; justify-content: safe center; gap: 8px; min-height: 0; overflow-y: auto; padding: 20px 22px !important }
+html body .quick.glass .quick-body > * { flex: none; margin: 0 }
+html body .quick.glass .close { top: 8px; right: 8px; width: 30px; height: 30px; min-height: 0 }
+html body .quick.glass h2 { font-size: 20px !important; line-height: 1.15 !important; padding-right: 30px }
+html body .quick.glass .price { font-size: 16px !important }
+html body .quick.glass .quick-body p.muted { font-size: 12px; line-height: 1.5 }
+html body .quick.glass .chips { gap: 6px }
+html body .quick.glass .chips .chip[role=radio] { height: 30px; min-height: 30px; min-width: 36px; padding: 0 10px; font-size: 11px }
+html body .quick.glass .btn.solid { height: 38px; min-height: 38px; padding-block: 0; margin-top: 4px }
+html body .quick.glass .link-u { align-self: center; font-size: 11.5px; min-height: 0 }
+@media (max-width: 700px) {
+  html body .quick.glass { grid-template-columns: 1fr !important; grid-template-rows: 220px minmax(0, 1fr) !important; width: min(330px, calc(100vw - 40px)) !important; height: min(560px, calc(100dvh - 40px)) !important }
+  html body .quick.glass .quick-media { margin: 10px 10px 0 !important; height: 210px !important }
+  html body .quick.glass .quick-body { justify-content: flex-start; padding: 10px 14px 14px !important }
+  html body .quick.glass h2 { font-size: 17px !important }
+  html body .quick.glass .quick-body p.clamp { display: none }
+}
+
+/* bag panel: a short footer as in the reference app, so the pieces get the room; GST folds into one line */
+html body .overlay-root .drawer .drawer-foot { gap: 6px !important; padding: 8px 18px calc(8px + env(safe-area-inset-bottom)) !important }
+html body .overlay-root .drawer .drawer-foot .bag-totals { margin: 0 !important; gap: 0 !important }
+html body .overlay-root .drawer .drawer-foot .bag-totals .row { padding: 1px 0 !important; margin: 0 !important; font-size: 12.5px !important; line-height: 1.45 }
+html body .overlay-root .drawer .drawer-foot .bag-totals .bt-total { margin-top: 3px !important; padding-top: 4px !important; font-size: 15px !important }
+.drawer .bt-mini { font-size: 11.5px; color: #555 }
+.drawer .bt-mini summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; line-height: 1.7 }
+.drawer .bt-mini summary::-webkit-details-marker { display: none }
+.drawer .bt-mini summary span:last-child { margin-left: auto }
+.drawer .bt-mini summary span:first-child::after { content: ' \25BE' }
+.drawer .bt-mini[open] summary span:first-child::after { content: ' \25B4' }
+html body .overlay-root .drawer .drawer-foot .bag-go { height: 42px !important; min-height: 0 !important; margin: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; display: grid; place-items: center }
+html body .overlay-root .drawer .drawer-foot .link-u { min-height: 0 !important; margin: 0 auto !important; padding: 2px 0 !important; font-size: 12px }
+
+/* billing scan bar */
+html body .bcx.bcx-scan form { gap: 12px; padding: 8px; border: 1.5px solid rgba(36, 36, 36, .14); border-radius: 16px; background: #f6f5f1; transition: border-color .2s, box-shadow .2s, background .2s }
+html body .bcx.bcx-scan form:focus-within { border-color: #242424; background: #fff; box-shadow: 0 0 0 4px rgba(36, 36, 36, .08) }
+html body .bcx.bcx-scan .bcx-sico { width: 44px; height: 44px; border-radius: 12px }
+html body .bcx.bcx-scan .bcx-sico svg { width: 20px; height: 20px }
+html body .bcx.bcx-scan form input { height: 44px; min-width: 0; font-size: 15px; font-weight: 500 }
+html body .bcx.bcx-scan .bcx-sadd, html body .bcx.bcx-scan .bcx-scam { height: 44px; padding: 0 20px; border-radius: 12px; font-size: 11px }
+html body .bcx.bcx-scan .bcx-scam { border: 0; background: #242424; color: #fff }
+html body .bcx.bcx-scan .bcx-scam:hover { background: #000 }
+html body .bcx.bcx-scan .bcx-sadd { background: #fff; color: #242424; border: 1.5px solid #242424 }
+@media (max-width: 700px) { html body .bcx.bcx-scan form { gap: 8px; padding: 6px } html body .bcx.bcx-scan .bcx-sico, html body .bcx.bcx-scan .bcx-scam { width: 40px; height: 40px; padding: 0; justify-content: center } html body .bcx.bcx-scan form input { height: 40px; font-size: 13px } html body .bcx.bcx-scan .bcx-sadd { height: 40px; padding: 0 14px } }

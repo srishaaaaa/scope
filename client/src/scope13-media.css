@@ -1,5 +1,5 @@
 /* Photo gallery, reel gallery and review cards: same layout and sizes as the reference app, in SCOPE's charcoal. */
-.insta-more { display: flex; justify-content: center; margin-top: 26px }
+.insta-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 26px }
 .insta-more-btn { padding: 14px 30px; border-radius: 999px; border: 1px solid rgba(36, 36, 36, .35); background: #fff; color: #242424; font-size: 12px; font-weight: 700; letter-spacing: .2em; transition: background .2s, color .2s }
 .insta-more-btn span { opacity: .6; margin-left: 4px }
 .insta-more-btn:hover { background: #242424; color: #fff }
