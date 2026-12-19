@@ -179,21 +179,21 @@ export function Account() {
   const first = (user.name || '').trim().split(' ')[0];
   const spent = ords ? ords.filter(o => o.payment_status === 'paid').reduce((a, o) => a + (o.total || 0), 0) : null;
   const [title, blurb] = HEAD[tab];
+  const nm = (user.name || '').trim() || (user.email || '').split('@')[0];
+  const sinceTxt = data?.profile?.memberSince ? since(data.profile.memberSince) : null;
   return (
     <div className="account ax">
       <aside className="ax-side">
-        <section className="ax-me">
-          <span className="ax-av" aria-hidden="true">{(user.name || user.email || 'S').trim()[0].toUpperCase()}</span>
-          <div className="ax-me-t">
-            <p className="ax-eyebrow">My account</p>
-            <h1>{first ? <>Hi, <em>{first}</em></> : 'Welcome back'}</h1>
-            <p className="ax-mail">{user.email}</p>
+        <section className="ax-card" aria-label="Membership card">
+          <span className="ax-card-ring" aria-hidden="true" />
+          <div className="ax-card-top"><img className="ax-card-logo" src="/images/scope13-name.webp" alt="SCOPE 13" /><span className="ax-card-tier">Member</span></div>
+          <div className="ax-card-bot">
+            <h1 className="ax-card-name">{nm}</h1>
+            <p className="ax-card-meta">{sinceTxt ? `Member since ${sinceTxt}` : 'Welcome to SCOPE 13'}</p>
+            <p className="ax-card-mail">{user.email}</p>
           </div>
-          {(data?.profile?.memberSince || user.role !== 'customer') && <div className="ax-me-f">
-            {data?.profile?.memberSince && <span className="ax-since">Member since {since(data.profile.memberSince)}</span>}
-            {user.role !== 'customer' && <Link className="ax-staff" to="/admin">Staff dashboard <Ic n="arrow" s={14} /></Link>}
-          </div>}
         </section>
+        {user.role !== 'customer' && <Link className="ax-staff" to="/admin">Staff dashboard <Ic n="arrow" s={14} /></Link>}
 
         <nav className="ax-nav" aria-label="Account sections">
           {TABS.map(([k, l, ic, d]) => {
@@ -208,20 +208,20 @@ export function Account() {
         </nav>
 
         <aside className="ax-help"><span className="ax-st-ic"><Ic n="shield" /></span>
-          <div><h4>Need a hand?</h4><p>Questions about an order, a size or an exchange? We are happy to help.</p></div>
+          <div><h4>Need assistance?</h4><p>Questions about an order, a size or an exchange? We are happy to help.</p></div>
           <Link to="/enquiry">Contact the store <Ic n="arrow" s={14} /></Link></aside>
       </aside>
 
       <div className="ax-main">
         <div className="ax-stats">
-          <button type="button" onClick={() => go('orders')}><span className="ax-st-ic"><Ic n="bag" /></span><b>{ords ? ords.length : '–'}</b><span>Orders</span></button>
-          <button type="button" onClick={() => go('orders')}><span className="ax-st-ic"><Ic n="rupee" /></span><b>{spent == null ? '–' : inr(spent)}</b><span>Total spent</span></button>
-          <button type="button" onClick={() => go('addresses')}><span className="ax-st-ic"><Ic n="pin" /></span><b>{data ? data.addresses.length : '–'}</b><span>Addresses</span></button>
-          <Link to="/wishlist"><span className="ax-st-ic"><Ic n="heart" /></span><b>{wish.length}</b><span>Wishlist</span></Link>
+          <button type="button" onClick={() => go('orders')}><b>{ords ? ords.length : '–'}</b><span>Orders</span></button>
+          <button type="button" onClick={() => go('orders')}><b>{spent == null ? '–' : inr(spent)}</b><span>Total spent</span></button>
+          <button type="button" onClick={() => go('addresses')}><b>{data ? data.addresses.length : '–'}</b><span>Addresses</span></button>
+          <Link to="/wishlist"><b>{wish.length}</b><span>Wishlist</span></Link>
         </div>
 
         <section className="ax-panel" aria-labelledby="ax-h">
-          <header className="ax-panel-h"><h2 id="ax-h">{title}</h2><p>{blurb}</p></header>
+          <header className="ax-panel-h"><p className="ax-kicker">My account</p><h2 id="ax-h">{title}</h2><p>{blurb}</p></header>
           {err && <p role="alert" className="ax-err">{err}</p>}
           {!data && !err && tab !== 'orders' && <p className="ax-muted">Loading…</p>}
           {data && tab === 'profile' && <ProfileTab data={data} onSaved={setData} />}
