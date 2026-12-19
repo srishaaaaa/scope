@@ -201,7 +201,7 @@ export function Auth({ mode }) {
     e.preventDefault(); setErr(); setBusy(true);
     try {
       const d = await api(reg ? '/auth/register' : '/auth/login', { method: 'POST', body: reg ? f : { email: f.email, password: f.password } });
-      signIn(d.user); toast(reg ? 'Welcome to SCOPE 13.' : 'Welcome back.');
+      signIn(d.user);
       nav(dest(d.user), { replace: !!back });
     } catch (x) { setErr(x.message === 'Validation failed' ? 'Please enter a valid email and a password of at least 8 characters.' : x.message); setBusy(false) }
   }
@@ -218,7 +218,7 @@ export function Auth({ mode }) {
         <p className="eyebrow">{reg ? 'JOIN' : 'WELCOME BACK'}</p>
         <h1 className="serif">{reg ? 'Create your account' : 'Sign in'}</h1>
         {buying && <p className="auth-need" role="status">Please {reg ? 'create an account' : 'sign in'} to complete your purchase. Your bag is saved.</p>}
-        <GoogleSignIn or={reg ? 'or sign up with email' : 'or sign in with email'} onError={setErr} onDone={u => { signIn(u); toast('Welcome to SCOPE 13.'); nav(dest(u), { replace: !!back }) }} />
+        <GoogleSignIn or={reg ? 'or sign up with email' : 'or sign in with email'} onError={setErr} onDone={u => { signIn(u); nav(dest(u), { replace: !!back }) }} />
         {reg && <label className="field"><span>Full name</span><input autoComplete="name" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>}
         <label className="field"><span>Email</span><input type="email" required autoComplete="email" value={f.email} onChange={e => setF({ ...f, email: e.target.value })} /></label>
         <label className="field"><span>Password</span><span className="pw"><input type={show ? 'text' : 'password'} required minLength={8} autoComplete={reg ? 'new-password' : 'current-password'} value={f.password} onChange={e => setF({ ...f, password: e.target.value })} /><button type="button" className="pw-eye" aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} onClick={() => setShow(v => !v)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" />{show && <path d="M3 3l18 18" />}</svg></button></span></label>

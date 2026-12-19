@@ -108,7 +108,6 @@ export function AppProvider({ children }) {
     const has = wish.includes(slug);
     const next = has ? wish.filter(s => s !== slug) : [...wish, slug];
     setWish(next); // optimistic: a heart toggle is safe to show immediately
-    toast(has ? `Removed ${name} from your wishlist.` : `Saved ${name} to your wishlist.`);
     if (!user) { write('dhanya.wish', next); return }
     try { await api(has ? `/wishlist/${slug}` : '/wishlist', has ? { method: 'DELETE' } : { method: 'POST', body: { slug } }) }
     catch { setWish(wish); toast('Your wishlist could not be updated.', 'warn') }
