@@ -181,34 +181,44 @@ export function Account() {
   const [title, blurb] = HEAD[tab];
   return (
     <div className="account ax">
-      <section className="ax-hero">
-        <span className="ax-av" aria-hidden="true">{(user.name || user.email || 'S').trim()[0].toUpperCase()}</span>
-        <div className="ax-hero-txt">
-          <p className="ax-eyebrow">My account</p>
-          <h1>{first ? <>Welcome back, <em>{first}</em></> : 'Welcome back'}</h1>
-        </div>
+      <aside className="ax-side">
+        <section className="ax-me">
+          <span className="ax-av" aria-hidden="true">{(user.name || user.email || 'S').trim()[0].toUpperCase()}</span>
+          <div className="ax-me-t">
+            <p className="ax-eyebrow">My account</p>
+            <h1>{first ? <>Hi, <em>{first}</em></> : 'Welcome back'}</h1>
+            <p className="ax-mail">{user.email}</p>
+          </div>
+          {(data?.profile?.memberSince || user.role !== 'customer') && <div className="ax-me-f">
+            {data?.profile?.memberSince && <span className="ax-since">Member since {since(data.profile.memberSince)}</span>}
+            {user.role !== 'customer' && <Link className="ax-staff" to="/admin">Staff dashboard <Ic n="arrow" s={14} /></Link>}
+          </div>}
+        </section>
+
+        <nav className="ax-nav" aria-label="Account sections">
+          {TABS.map(([k, l, ic, d]) => {
+            const n = k === 'orders' ? ords?.length : k === 'addresses' ? data?.addresses.length : null;
+            return (
+              <button type="button" key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}>
+                <span className="ax-nav-ic"><Ic n={ic} s={19} /></span><span className="ax-nav-t"><b>{l}</b><small>{d}</small></span>
+                {n > 0 && <span className="ax-nav-n">{n}</span>}<span className="ax-nav-go"><Ic n="arrow" s={15} /></span>
+              </button>);
+          })}
+          <button type="button" className="ax-nav-out" onClick={signOut}><span className="ax-nav-ic"><Ic n="out" s={19} /></span><span className="ax-nav-t"><b>Sign out</b><small>See you again soon</small></span></button>
+        </nav>
+
+        <aside className="ax-help"><span className="ax-st-ic"><Ic n="shield" /></span>
+          <div><h4>Need a hand?</h4><p>Questions about an order, a size or an exchange? We are happy to help.</p></div>
+          <Link to="/enquiry">Contact the store <Ic n="arrow" s={14} /></Link></aside>
+      </aside>
+
+      <div className="ax-main">
         <div className="ax-stats">
           <button type="button" onClick={() => go('orders')}><span className="ax-st-ic"><Ic n="bag" /></span><b>{ords ? ords.length : '–'}</b><span>Orders</span></button>
           <button type="button" onClick={() => go('orders')}><span className="ax-st-ic"><Ic n="rupee" /></span><b>{spent == null ? '–' : inr(spent)}</b><span>Total spent</span></button>
           <button type="button" onClick={() => go('addresses')}><span className="ax-st-ic"><Ic n="pin" /></span><b>{data ? data.addresses.length : '–'}</b><span>Addresses</span></button>
           <Link to="/wishlist"><span className="ax-st-ic"><Ic n="heart" /></span><b>{wish.length}</b><span>Wishlist</span></Link>
         </div>
-        {user.role !== 'customer' && <Link className="ax-staff" to="/admin">Staff dashboard <Ic n="arrow" s={14} /></Link>}
-      </section>
-
-      <div className="ax-body">
-        <nav className="ax-nav" aria-label="Account sections">
-          {TABS.map(([k, l, ic, d]) => (
-            <button type="button" key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}>
-              <span className="ax-nav-ic"><Ic n={ic} s={19} /></span><span className="ax-nav-t"><b>{l}</b><small>{d}</small></span><span className="ax-nav-go"><Ic n="arrow" s={15} /></span>
-            </button>
-          ))}
-          <button type="button" className="ax-nav-out" onClick={signOut}><span className="ax-nav-ic"><Ic n="out" s={19} /></span><span className="ax-nav-t"><b>Sign out</b><small>See you again soon</small></span></button>
-        </nav>
-
-        <aside className="ax-help"><span className="ax-st-ic"><Ic n="shield" /></span><h4>Need a hand?</h4>
-          <p>Questions about an order, a size or an exchange? We are happy to help.</p>
-          <Link to="/enquiry">Contact the store <Ic n="arrow" s={14} /></Link></aside>
 
         <section className="ax-panel" aria-labelledby="ax-h">
           <header className="ax-panel-h"><h2 id="ax-h">{title}</h2><p>{blurb}</p></header>
