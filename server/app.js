@@ -13,6 +13,8 @@ import { enquiryAdmin, enquiryRoutes } from './routes/enquiries.js';
 import sampleAdmin from './routes/sample.js';
 import posRoutes from './routes/pos.js';
 import barcodeRoutes from './routes/barcodes.js';
+import { collectionPage, productPage, robots, sitemap } from './lib/seo.js';
+import { wrap } from './lib/http.js';
 import invoicePublic from './routes/invoice.js';
 import stitchingRoutes from './routes/stitching.js';
 import { mediaAdmin, mediaPublic } from './routes/media.js';
@@ -25,18 +27,26 @@ export function createApp({ db, cfg, payments = createRazorpayProvider(cfg) }) {
   const ctx = { db, cfg, payments, auth: makeAuth({ db, cfg }) };
   if (cfg.NODE_ENV === 'production') app.set('trust proxy', 1);
   app.disable('x-powered-by');
+  // Pages for search engines and link previews (Vercel sends these URLs here, see vercel.json). They return the website's own
+  // HTML, so they sit before helmet: its API-style Content-Security-Policy would block the site's scripts and fonts.
+  app.get('/sitemap.xml', wrap((req, res) => sitemap(db, req, res)));
+  app.get('/robots.txt', robots);
+  app.get('/product/:slug', wrap((req, res) => productPage(db, req, res)));
+  app.get('/collections/:slug', wrap((req, res) => collectionPage(db, req, res)));
   app.use(helmet());
   app.use(cors({ origin: cfg.CLIENT_ORIGIN, credentials: true, allowedHeaders: ['Content-Type', 'X-Requested-With'] }));
 
   app.use('/api', webhookRoute(ctx)); // before body parsing: needs the raw bytes
   app.use(express.json({ limit: '100kb' }), cookieParser());
   app.use('/api', csrfGuard());
+  // Invoice and coupon links are private to the customer they were sent to: never indexed.
+  app.use('/api', (req, res, next) => { if (/^\/(invoice|coupon)\//.test(req.path)) res.set('X-Robots-Tag', 'noindex, nofollow'); next() });
 
   // Public, non-personal catalogue reads are cached at the CDN edge: after the first visitor, everyone gets them in milliseconds,
   // and a slightly stale copy is served instantly while a fresh one is fetched in the background. Nothing user-specific is listed here.
   const PUBLIC_READS = /^\/(store|categories|collections(\/[a-z0-9-]+)?|products(\/[a-z0-9-]+)?|reviews)$/;
   app.use('/api', (req, res, next) => {
-    if (req.method === 'GET' && PUBLIC_READS.test(req.path)) res.set('Cache-Control', '_' in req.query ? 'no-store' : 'public, max-age=0, s-maxage=30, stale-while-revalidate=60'); // ?_= means "fresh please" (staff, or right after a change)
+    if (req.method === 'GET' && PUBLIC_READS.test(req.path)) res.set('Cache-Control', '_' in req.query ? 'no-store' : 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400'); // ?_= means "fresh please" (staff, or right after a change)
     next();
   });
 

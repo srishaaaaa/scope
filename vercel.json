@@ -5,10 +5,25 @@
   "outputDirectory": "client/dist",
   "regions": ["sin1"],
   "functions": {
-    "api/index.js": { "maxDuration": 30, "includeFiles": "server/**" }
+    "api/index.js": { "maxDuration": 30, "includeFiles": "{server/**,client/dist/index.html}" }
   },
+  "redirects": [
+    { "source": "/products/:slug", "destination": "/product/:slug", "statusCode": 301 },
+    { "source": "/collections/all", "destination": "/shop", "statusCode": 301 },
+    { "source": "/collections/:collection/products/:slug", "destination": "/product/:slug", "statusCode": 301 },
+    { "source": "/pages/contact", "destination": "/enquiry", "statusCode": 301 }
+  ],
+  "headers": [
+    { "source": "/(invoice|coupon)/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] },
+    { "source": "/api/(invoice|coupon)/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] },
+    { "source": "/(admin|admin/.*|cart|checkout|account|wishlist|login|register|search|journal)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
+  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/sitemap.xml", "destination": "/api/index" },
+    { "source": "/robots.txt", "destination": "/api/index" },
+    { "source": "/product/:slug", "destination": "/api/index" },
+    { "source": "/collections/:slug", "destination": "/api/index" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

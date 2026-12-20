@@ -12,10 +12,13 @@ import StoreLocationMap from '../components/StoreLocationMap';
 import CountUp from '../components/home/CountUp';
 import BrandPanel from '../components/home/BrandPanel';
 import { coverStyle } from '../lib/imgPos';
+import { POLICY_DEFAULTS } from '../lib/policyDefaults';
+import { BRAND, breadcrumbs, useSeo } from '../lib/seo';
 
 export { default as About } from './About';
 
 export function Journal() {
+  useSeo({ title: `Journal | ${BRAND}`, noindex: true }); // empty for now: kept out of search results until stories are published
   return (
     <div className="about">
       <header className="cat-hero"><div className="cat-hero-in"><p className="eyebrow">JOURNAL</p><h1 className="serif">Stories and styling.</h1></div></header>
@@ -25,10 +28,25 @@ export function Journal() {
 }
 
 export function NotFound() {
+  useSeo({ title: `Page not found | ${BRAND}`, noindex: true });
   return <div className="empty page-pad"><p className="eyebrow">404</p><p className="serif big">This corner of the world does not exist.</p><Link className="btn dark" to="/">RETURN HOME</Link></div>;
 }
 
-// Policy text is written by the store in the admin; nothing legal is invented here.
+// "## " lines become headings, "- " lines become bullet points, blank lines split paragraphs
+function PolicyBody({ text }) {
+  return <div className="policy-body">{String(text || '').split(/\n{2,}/).map((blk, i) => {
+    const lines = blk.split('\n').map(l => l.trim()).filter(Boolean);
+    if (!lines.length) return null;
+    const out = [];
+    if (lines[0].startsWith('## ')) out.push(<h2 key="h">{lines.shift().slice(3)}</h2>);
+    const bullets = lines.filter(l => l.startsWith('- ')), rest = lines.filter(l => !l.startsWith('- '));
+    if (rest.length) out.push(<p key="p">{rest.join(' ')}</p>);
+    if (bullets.length) out.push(<ul key="u">{bullets.map((b, k) => <li key={k}>{b.slice(2)}</li>)}</ul>);
+    return <section key={i}>{out}</section>;
+  })}</div>;
+}
+
+// Policy text is written by the store in the admin; until then the standard wording below is shown.
 export function Policy({ slug, title }) {
   const [state, setState] = useState({ s: 'loading' });
   useEffect(() => {
@@ -36,14 +54,19 @@ export function Policy({ slug, title }) {
     api('/pages/' + slug).then(d => !dead && setState({ s: 'ready', ...d })).catch(e => !dead && setState({ s: e.status === 404 ? 'missing' : 'error' }));
     return () => { dead = true };
   }, [slug]);
+  const has = !!(POLICY_DEFAULTS[slug] || (state.s === 'ready' && state.body));
+  const name = state.title || title;
+  useSeo(state.s === 'loading' && !POLICY_DEFAULTS[slug] ? { title: `${name} | ${BRAND}` } : has
+    ? { title: `${name} | ${BRAND}`, path: '/' + slug, description: `${name} for shopping at ${BRAND}: orders, payments, delivery and your personal information.`, jsonLd: breadcrumbs([['Home', '/'], [name, '/' + slug]]) }
+    : { title: `${name} | ${BRAND}`, noindex: true });
   return (
     <div className="policy">
       <p className="eyebrow">POLICIES</p>
       <h1 className="serif">{state.title || title}</h1>
       {state.s === 'loading' && <p className="muted">Loading…</p>}
-      {state.s === 'missing' && <p className="muted">This policy has not been published yet. Please check back soon, or contact SCOPE 13.</p>}
-      {state.s === 'error' && <p role="alert" className="err">This page could not be loaded.</p>}
-      {state.s === 'ready' && state.body.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
+      {state.s === 'missing' && (POLICY_DEFAULTS[slug] ? <PolicyBody text={POLICY_DEFAULTS[slug]} /> : <p className="muted">This policy has not been published yet. Please check back soon, or contact SCOPE 13.</p>)}
+      {state.s === 'error' && (POLICY_DEFAULTS[slug] ? <PolicyBody text={POLICY_DEFAULTS[slug]} /> : <p role="alert" className="err">This page could not be loaded.</p>)}
+      {state.s === 'ready' && <PolicyBody text={state.body} />}
     </div>
   );
 }

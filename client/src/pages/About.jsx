@@ -11,6 +11,7 @@ import { useSiteText } from '../lib/siteText';
 import { useReduced } from '../lib/hooks';
 import { brand } from '../config/content';
 import { coverStyle, splitAlt } from '../lib/imgPos';
+import { BRAND, breadcrumbs, useSeo } from '../lib/seo';
 
 const STEPS = [
   ['01', 'Browse', 'Filter by category, size, colour and price to find what suits you.'],
@@ -23,6 +24,7 @@ const STEPS = [
 // catalogue, the brand's own words, how shopping works, and the store. Photos are the Our Story photo and real product photos.
 export default function About() {
   const { catalog, site } = useApp();
+  useSeo({ title: `About Us | ${BRAND}`, path: '/about', description: `The story of ${BRAND}: contemporary menswear from Madurai, chosen with care and delivered across India.`, jsonLd: breadcrumbs([['Home', '/'], ['About', '/about']]) });
   const t = useSiteText();
   const reduced = useReduced();
   const hero = useRef();

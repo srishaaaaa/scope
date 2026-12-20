@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { api } from '../lib/api';
 import { inr, sortSizes } from '../lib/format';
 import { useApp } from '../context/App';
+import { BRAND, breadcrumbs, clip, productLd, useSeo } from '../lib/seo';
 import { useFinePointer, useModal, useReduced } from '../lib/hooks';
 import { ProductMedia } from '../components/ProductCard3D';
 import ProductCard from '../components/ProductCard3D';
@@ -144,6 +145,12 @@ export default function Product() {
     api('/products/' + slug).then(d => { if (dead) return; setP(d); const first = d.variants.find(v => v.stock > 0) || d.variants[0]; setColor(first?.color ?? null) }).catch(e => !dead && setErr(e.status === 404 ? 'notfound' : 'error'));
     return () => { dead = true };
   }, [slug]);
+
+  useSeo(p ? {
+    title: `${p.name}${p.category ? ` – ${p.category}` : ''} | ${BRAND}`, path: `/product/${p.slug}`, type: 'product', image: p.images?.[0]?.url || p.image, imageAlt: p.name,
+    description: clip(p.description || `Buy ${p.name}${p.category ? `, ${p.category.toLowerCase()}` : ''} online at ${BRAND}. Secure payment and delivery across India.`),
+    jsonLd: [productLd(p), breadcrumbs([['Home', '/'], ...(p.category_slug ? [[p.category, `/shop?category=${p.category_slug}`]] : [['Shop', '/shop']]), [p.name, `/product/${p.slug}`]])],
+  } : err ? { title: `Piece not found | ${BRAND}`, noindex: true } : { title: BRAND });
 
   const colors = useMemo(() => p ? [...new Set(p.variants.map(v => v.color))] : [], [p]);
   const sizes = useMemo(() => {

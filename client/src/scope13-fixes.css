@@ -176,3 +176,12 @@ html body .mobile-menu .sm-list { display: grid; padding: 4px 10px; margin: 0 !i
 html body .toasts:not(:has(.toast-ic)) { bottom: calc(24px + env(safe-area-inset-bottom)); width: auto; max-width: min(92vw, 440px); gap: 10px }
 html body .toast:not(:has(.toast-ic)) { width: auto; max-width: 100%; padding: 13px 24px; border: 0; border-radius: 18px; background: #141414; color: #fff; font: 500 13.5px/1.45 var(--sans); letter-spacing: 0; text-align: center; box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 255, 255, .08) }
 html body .toast.warn:not(:has(.toast-ic)), html body .toast.error:not(:has(.toast-ic)) { background: #7d1f2b }
+
+/* default policy pages: headings and bullet points */
+.policy .policy-body { max-width: 760px }
+.policy .policy-body section { margin-bottom: 22px }
+.policy .policy-body h2 { font-family: var(--display, var(--serif)); font-size: clamp(20px, 2.2vw, 26px); font-weight: 600; line-height: 1.25; margin: 30px 0 10px; padding-top: 18px; border-top: 1px solid rgba(36, 36, 36, .16); color: #242424; letter-spacing: 0; text-transform: none }
+.policy .policy-body section:first-child p { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #777; font-weight: 700 }
+.policy .policy-body p { margin: 0 0 10px; line-height: 1.75; color: #444 }
+.policy .policy-body ul { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 8px } .policy .policy-body li { line-height: 1.7; color: #444 } .policy .policy-body li::marker { color: #242424 }
+@media (max-width: 699px) { .policy { padding: 96px 18px 60px !important } .policy h1 { font-size: 32px !important; margin: 6px 0 14px !important } .policy .policy-body p, .policy .policy-body li { font-size: 14.5px } }
