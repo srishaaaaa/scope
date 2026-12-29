@@ -70,8 +70,8 @@ export function createApp({ db, cfg, payments = createRazorpayProvider(cfg) }) {
   app.use('/api/admin', mediaAdmin(ctx));
   app.use('/api/admin', enquiryAdmin(ctx));
   app.use('/api/admin', sampleAdmin(ctx));
+  app.use('/api/admin/pos/barcodes', barcodeRoutes(ctx));
   app.use('/api/admin', posRoutes(ctx));
-  app.use('/api/admin', barcodeRoutes(ctx));
   app.use('/api/admin', stitchingRoutes(ctx)); // Stitching Studio: staff only
   app.use('/api', invoicePublic(ctx));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));

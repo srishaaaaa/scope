@@ -1,12 +1,11 @@
 import { createPortal } from 'react-dom';
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ExportCsv from '../components/ExportCsv';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { inr } from '../lib/format';
 import { waLink } from '../lib/contact';
 import { useApp } from '../context/App';
-import { BarcodeScannerInput } from '../components/barcode/scanner';
 import AdminShell, { Icon, TitleActions } from '../components/AdminShell';
 import Modal from '../components/Modal';
 import CatalogPicker from '../components/CatalogPicker';
@@ -26,6 +25,12 @@ import { STATES } from '../lib/invoiceFormat';
 import { Chips, PeriodFilter, inPeriod, periodRange, todayStr, usePeriod } from '../components/PeriodFilter';
 import StaffOnly from '../components/StaffOnly';
 import { useStaffAccess } from '../lib/staffAccess';
+
+// Barcode tools (scan box, hardware scanner, quick add) load only when needed; they bring their own scoped styles.
+const loadBarcode = () => import('../barcode/entry');
+const ScanBox = lazy(() => loadBarcode().then(m => ({ default: m.ScanBox })));
+const QuickAdd = lazy(() => loadBarcode().then(m => ({ default: m.QuickAdd })));
+const ScanRedirect = lazy(() => loadBarcode().then(m => ({ default: m.ScanRedirect })));
 
 // SCOPE 13 POS: the in-store billing module of the admin. Everything the screen shows comes from the API; prices, stock,
 // totals and invoice numbers are decided on the server (the totals here are only a live preview).
@@ -218,6 +223,21 @@ function Billing({ channel, shop, onSale, onAdvance }) {
     setPulse(picks.map(x => x.v.variantId)); setTimeout(() => setPulse([]), 1700); setTimeout(() => setAdded(null), 2600);
     setCatOpen(false);
   };
+  // Barcode scans (scan box, camera, keyboard-wedge reader): the size goes onto the bill; an unknown code offers to create the product.
+  const linesRef = useRef(lines); linesRef.current = lines;
+  const [qaCode, setQaCode] = useState(null); const [scanTick, setScanTick] = useState(0); const [catNames, setCatNames] = useState([]);
+  const scanCode = useCallback(async code => {
+    try {
+      const v = await (await loadBarcode()).scanLookup(code);
+      if (!v) return setQaCode(code);
+      const nm = `"${v.name}${v.size && v.size !== 'Default' ? ` (${v.size})` : ''}"`;
+      if (v.stock < 1) return toast(`${nm} is out of stock (Stock: 0)`, 'warn');
+      const have = linesRef.current.find(l => l.variantId === v.variantId);
+      if (have && have.qty + 1 > v.stock) return toast(`${nm} cannot exceed available stock (${v.stock})`, 'warn');
+      addMany([{ v, qty: 1 }]);
+    } catch (e) { toast(e.message, 'warn') }
+  }, []); // eslint-disable-line
+  useEffect(() => { if (qaCode && !catNames.length) api('/categories').then(c => setCatNames(c.map(x => x.name))).catch(() => {}) }, [qaCode]); // eslint-disable-line
   const patch = (kk, p) => setLines(ls => ls.map(l => l.key === kk ? { ...l, ...p } : l));
   const setQty = (l, n) => { const max = l.stock ?? 99999; patch(l.key, { qty: Math.max(1, Math.min(max, Math.floor(n) || 1)) }) };
   const drop = kk => setLines(ls => ls.filter(l => l.key !== kk && l.chargeFor !== kk)); // an item's stitching charge goes with it
@@ -310,7 +330,8 @@ function Billing({ channel, shop, onSale, onAdvance }) {
               <button className="bp-hb" onClick={clearOrder}><Icon n="trash" size={15} />CLEAR ORDER</button>
               {!ws && <button className="bp-hb" onClick={() => setCatOpen(true)}><Icon n="box" size={15} />FROM CATALOG</button>}
               <button className="bp-hb tint" onClick={() => setLines(ls => [...ls, blankCustom()])}><Icon n="plus" size={15} />ADD {ws ? 'ITEM' : 'CUSTOM ITEM'}</button></div></div>
-          {!ws && <BarcodeScannerInput onItem={it => { add(it); setPulse([it.variantId]); setTimeout(() => setPulse([]), 1700) }} />}
+          {!ws && <Suspense fallback={null}><ScanBox onItemScanned={p => scanCode(p.barcode)} onNotFound={setQaCode} clearSignal={scanTick} onCode={scanCode} /></Suspense>}
+          {qaCode && <Suspense fallback={null}><QuickAdd barcode={qaCode} categories={catNames} onClose={() => setQaCode(null)} onCreated={p => { setQaCode(null); setScanTick(t => t + 1); scanCode(p.barcode) }} /></Suspense>}
           {ws && <datalist id="dpos-ws-list">{wsItems.map(i => <option key={i.id} value={[i.code, i.company, i.colour].filter(Boolean).join(' · ')} />)}</datalist>}
           {lines.length ? <div className={`dpos-lines bp-lines gst ${isGst ? '' : 'gst-off'}`}><div className="dpos-lh"><span>ITEM NAME / DESCRIPTION</span><span>PRICE (₹)</span><span>GST</span><span>QTY</span><span /></div>{lineEls}</div> : <Empty>{ws ? 'No items yet.' : 'No items yet. Press Catalog to pick products, or add a service or custom item.'}</Empty>}
           {catOpen && <CatalogPicker onClose={() => setCatOpen(false)} onPick={addMany} />}
@@ -759,6 +780,31 @@ export default function AdminPos() {
   const may = path => manager || !!pages?.includes(path); // the admin ticked this page for this staff member
   const loadShop = useCallback(() => api('/admin/pos/shop').then(setShop).catch(e => setErr(e.message)), []);
   useEffect(() => { if (allowed) loadShop() }, [allowed, loadShop]);
+  // A keyboard-wedge barcode scanner read on any page other than Billing: offer to switch to Billing (the heavy barcode code loads only when this happens).
+  // Same detection as Mahalashmi's hook: keys < 45 ms apart, at least 4 characters, Enter within 150 ms. On Billing the scan box handles it itself.
+  const [scanned, setScanned] = useState(null);
+  useEffect(() => {
+    if (!allowed || tab === 'billing') return;
+    const buf = { code: '', last: 0, el: null };
+    const onKey = e => {
+      const now = Date.now(), diff = now - buf.last, t = e.target, isField = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+      if (e.key === 'Enter') {
+        const code = buf.code.trim();
+        if (code.length >= 4 && diff < 150) {
+          e.preventDefault(); e.stopPropagation();
+          if (isField && buf.el && buf.el.value && buf.el.value.endsWith(code)) { buf.el.value = buf.el.value.slice(0, -code.length); buf.el.dispatchEvent(new Event('input', { bubbles: true })) }
+          buf.code = ''; buf.last = 0; buf.el = null; setScanned(code.toUpperCase()); return;
+        }
+        buf.code = ''; buf.last = 0; buf.el = null; return;
+      }
+      if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        if (diff > 45) { buf.code = e.key; buf.last = now; buf.el = isField ? t : null }
+        else { buf.code += e.key; buf.last = now; if (isField) buf.el = t }
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [allowed, tab]);
   useEffect(() => { document.documentElement.style.setProperty('--pos-accent', shop?.accent || ''); return () => document.documentElement.style.removeProperty('--pos-accent') }, [shop?.accent]);
   // The invoice is a page of its own (/invoice/<token>): print it, share it, copy its link.
   const [invPrev, setInvPrev] = useState(null);
@@ -794,6 +840,7 @@ export default function AdminPos() {
     <AdminShell title={title} sub={sub}>
       <Err>{err}</Err>
       {body}
+      {scanned && <Suspense fallback={null}><ScanRedirect code={scanned} goBilling={() => nav('/admin/billing')} onClose={() => setScanned(null)} /></Suspense>}
       {done && <BillDone sale={done} shop={shop} onClose={() => setDone(null)} />}
       {invPrev && <InvoicePreview row={invPrev} onClose={() => setInvPrev(null)} />}
       {advDone && <AdvanceDone adv={advDone} shop={shop} onClose={() => setAdvDone(null)} onView={() => { setAdvDone(null); nav('/admin/billing/advance') }} />}

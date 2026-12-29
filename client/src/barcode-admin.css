@@ -1,0 +1,18 @@
+/* Barcode touches that live in the admin pages themselves (the barcode screens' own styles are scoped in src/barcode/barcode.css). */
+.bc-code { font-family: ui-monospace, Consolas, monospace; background: #fff; padding: 1px 6px; border-radius: 6px; border: 1px solid #e5e4e0 }
+.dpos input.bc-in { font-family: ui-monospace, Consolas, monospace; font-size: 12px !important }
+.inv-bcl { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; margin: 4px 0 2px; font: 12px ui-monospace, Consolas, monospace; color: #55524d }
+.inv-bcl > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .inv-bcl .none { font-family: 'Poppins', system-ui, sans-serif; font-style: italic; color: #9a968f }
+.inv-bcl button { flex: none; width: 28px; height: 28px; border-radius: 8px; display: inline-grid; place-items: center; background: #f1f1f1; color: #242424 } .inv-bcl button:hover { background: #242424; color: #fff }
+
+/* carried over from the earlier barcode stylesheet: Inventory grouping and sheet fields */
+.inv-cats { margin: 4px 0 20px }
+.inv-groups { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; align-items: stretch }
+.inv-cat { display: contents !important }
+.inv-cat > .inv-grid { display: contents !important }
+.inv-cat-h { display: none !important }
+.inv-cats { display: flex !important; flex-wrap: wrap !important; justify-content: flex-start !important; align-items: center; gap: 10px 10px !important; margin: 6px 0 22px !important; padding: 0 !important }
+.inv-cats button { flex: 0 0 auto !important; width: auto !important; margin: 0 !important; padding: 11px 20px !important; border-radius: 999px !important; background: #f1efe9; font: 800 12.5px/1 var(--display) !important; letter-spacing: .06em !important; text-transform: uppercase; white-space: nowrap; transition: background .25s, color .25s, transform .25s var(--ease) }
+.inv-cats button:hover:not(.on) { background: #e6e3da; transform: translateY(-1px) }
+.inv-cats button.on { background: #12232C !important; color: #fff !important }
+.dpos-sheet label.f { display: grid; gap: 6px }

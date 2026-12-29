@@ -1,54 +1,34 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { one, rows } from '../db/index.js';
-import { HttpError, wrap } from '../lib/http.js';
-import { lookupBarcode, receiveWithBarcode, registry } from '../lib/barcodes.js';
+import { wrap } from '../lib/http.js';
+import { lookupBarcode, generateBarcodeValue, receiveStockWithBarcode, listRegistry, deactivateBarcode, listBarcodeItems, listCustomSizes, saveCustomSize, deleteCustomSize, quickAddScanned, setVariantBarcode } from '../lib/barcodes.js';
 
-const sizeBody = z.object({
-  id: z.string().trim().regex(/^[a-z0-9_-]{3,60}$/i).optional(), name: z.string().trim().min(1).max(80),
-  labelsPerRow: z.number().int().min(1).max(6), widthMm: z.number().min(10).max(210), heightMm: z.number().min(8).max(297), horizontalGapMm: z.number().min(0).max(30).default(0),
-  verticalGapMm: z.number().min(0).max(30).default(0),
-});
-const toSize = r => ({ id: r.id, name: r.name, labelsPerRow: r.labels_per_row, widthMm: +r.width_mm, heightMm: +r.height_mm, horizontalGapMm: +r.horizontal_gap_mm, verticalGapMm: +r.vertical_gap_mm, isCustom: true });
+const id = z.coerce.number().int().positive();
+const text = n => z.string().trim().max(n);
+const size = z.object({ id: text(60).min(1), name: text(80).min(1), labelsPerRow: z.number().int().min(1).max(12), widthMm: z.number().positive().max(400), heightMm: z.number().positive().max(400), horizontalGapMm: z.number().min(0).max(50), verticalGapMm: z.number().min(0).max(50).optional() });
 
-// Barcodes: scan lookups (billing and stock staff), and barcode + stock-receive, registry and label sizes (owner, admin, stock staff).
+// Barcode API. Cashiers can scan (look up); inventory staff, admins and the owner can generate, receive stock and save sizes; only admin/owner deactivate.
 export default function barcodes({ db, auth }) {
   const r = Router();
-  const reader = auth.role('owner', 'admin', 'cashier', 'inventory');
-  const stockers = auth.role('owner', 'admin', 'inventory');
-
-  r.get('/barcodes/lookup', reader, wrap(async (req, res) => {
-    const { code } = z.object({ code: z.string().trim().min(1).max(64) }).parse(req.query);
-    const item = await lookupBarcode(db, code);
-    res.json({ found: !!item, item });
+  const scan = auth.role('owner', 'admin', 'cashier', 'inventory');
+  const make = auth.role('owner', 'admin', 'inventory');
+  const manager = auth.role('owner', 'admin');
+  r.get('/lookup', scan, wrap(async (req, res) => res.json(await lookupBarcode(db, z.object({ code: text(64) }).parse(req.query).code))));
+  r.get('/items', make, wrap(async (req, res) => res.json(await listBarcodeItems(db, z.object({ q: text(80).default('') }).parse(req.query).q))));
+  r.post('/generate', make, wrap(async (_req, res) => res.json({ value: await generateBarcodeValue(db, 'variant') })));
+  r.post('/receive', make, wrap(async (req, res) => {
+    const d = z.object({ variantId: id, quantity: z.number().int().min(0).max(1_000_000).default(1), unitCost: z.number().int().min(0).nullable().optional(), customBarcode: text(64).nullable().optional(), note: text(200).default('') }).parse(req.body);
+    res.json(await receiveStockWithBarcode(db, req.user, d));
   }));
-
-  r.post('/barcodes/receive', stockers, wrap(async (req, res) => {
-    const d = z.object({ variantId: z.number().int().positive(), quantity: z.number().int().min(0).max(100000).default(0), customBarcode: z.string().trim().max(32).nullable().optional(),
-      unitCost: z.number().int().min(0).nullable().optional(), note: z.string().trim().max(60).optional() }).parse(req.body);
-    res.json(await receiveWithBarcode(db, req.user, d));
+  r.post('/quick-add', make, wrap(async (req, res) => {
+    const d = z.object({ barcode: text(64).min(1), name: text(160).min(1), price: z.number().int().min(1).max(100_000_000), category: text(80).default(''), stock: z.number().int().min(0).max(1_000_000).default(0) }).parse(req.body);
+    res.status(201).json(await quickAddScanned(db, req.user, d));
   }));
-
-  r.get('/barcodes', stockers, wrap(async (req, res) => {
-    const d = z.object({ q: z.string().trim().max(80).default(''), limit: z.coerce.number().int().min(1).max(500).default(100), offset: z.coerce.number().int().min(0).default(0) }).parse(req.query);
-    res.json(await registry(db, d));
-  }));
-
-  r.get('/barcodes/sizes', reader, wrap(async (_req, res) => res.json((await rows(db, 'SELECT * FROM barcode_custom_sizes ORDER BY created_at, id')).map(toSize))));
-  r.post('/barcodes/sizes', stockers, wrap(async (req, res) => {
-    const d = sizeBody.parse(req.body);
-    const id = d.id || `custom_${Date.now().toString(36)}`;
-    const row = await one(db, `INSERT INTO barcode_custom_sizes (id, name, labels_per_row, width_mm, height_mm, horizontal_gap_mm, vertical_gap_mm) VALUES ($1,$2,$3,$4,$5,$6,$7)
-      ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, labels_per_row = EXCLUDED.labels_per_row, width_mm = EXCLUDED.width_mm, height_mm = EXCLUDED.height_mm, horizontal_gap_mm = EXCLUDED.horizontal_gap_mm, vertical_gap_mm = EXCLUDED.vertical_gap_mm RETURNING *`,
-      [id, d.name, d.labelsPerRow, d.widthMm, d.heightMm, d.horizontalGapMm, d.verticalGapMm]);
-    res.status(201).json(toSize(row));
-  }));
-  r.delete('/barcodes/sizes/:id', stockers, wrap(async (req, res) => { await db.query('DELETE FROM barcode_custom_sizes WHERE id = $1', [String(req.params.id).slice(0, 60)]); res.json({ ok: true }) }));
-
-  r.delete('/barcodes/:id', stockers, wrap(async (req, res) => {
-    const u = await db.query('UPDATE barcode_registry SET is_active = false, updated_at = now() WHERE id = $1 RETURNING id', [z.coerce.number().int().parse(req.params.id)]);
-    if (!u.rows.length) throw new HttpError(404, 'Barcode not found');
-    res.json({ ok: true });
-  }));
+  r.put('/variant/:vid', make, wrap(async (req, res) => res.json(await setVariantBarcode(db, req.user, id.parse(req.params.vid), z.object({ barcode: text(64).nullable() }).parse(req.body).barcode || ''))));
+  r.get('/registry', make, wrap(async (req, res) => res.json(await listRegistry(db, z.object({ search: text(80).default(''), limit: z.coerce.number().default(50), offset: z.coerce.number().default(0) }).parse(req.query)))));
+  r.post('/:id/deactivate', manager, wrap(async (req, res) => { await deactivateBarcode(db, req.user, id.parse(req.params.id)); res.json({ ok: true }); }));
+  r.get('/sizes', scan, wrap(async (_req, res) => res.json(await listCustomSizes(db))));
+  r.put('/sizes', make, wrap(async (req, res) => res.json(await saveCustomSize(db, size.parse(req.body)))));
+  r.delete('/sizes/:sid', make, wrap(async (req, res) => { await deleteCustomSize(db, text(60).parse(req.params.sid)); res.json({ ok: true }); }));
   return r;
 }

@@ -11,7 +11,6 @@ import '../pos3.css';
 import '../dhanya.css';
 import '../invoice.css';
 import '../fonts.css';
-import { GlobalScanListener } from './barcode/scanner';
 
 // The admin layout (sidebar + "Dashboard" top bar + cards) shared by every admin page. Admin only: it is imported solely by
 // code-split admin pages, so public visitors never download this or pos.css.
@@ -20,6 +19,7 @@ const ICONS = {
   billing: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18" /></>,
   chart: <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" />,
   orders: <><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /><path d="M2 3h3l2.5 12h11L21 7H6" /></>,
+  printer: <><path d="M7 8V3h10v5M7 17H4v-7h16v7h-3" /><path d="M7 14h10v7H7z" /></>,
   box: <><path d="M21 8 12 3 3 8v8l9 5 9-5Z" /><path d="M3 8l9 5 9-5M12 13v8" /></>,
   tag: <><path d="M3 12V4h8l10 10-8 8Z" /><circle cx="7.5" cy="8.5" r="1.2" /></>,
   cake: <><path d="M4 21h16v-7H4zM4 17c2 2 4-2 8 0s6 0 8 0M12 14V9M12 6V5" /></>,
@@ -118,7 +118,6 @@ export default function AdminShell({ title, sub, actions, children }) {
   return (
     <div className={`dpos ${hidden ? 'side-off' : ''} ${drawer ? 'drawer-on' : ''}`}>
       {drawer && <div className="dpos-shade" onClick={() => setDrawer(false)} aria-hidden="true" />}
-      <GlobalScanListener />
       <nav className="dpos-side" aria-label="Admin sections" ref={side} onScroll={e => { sideScroll.top = e.currentTarget.scrollTop; sideScroll.left = e.currentTarget.scrollLeft }}>
         <button type="button" className="dpos-side-x" title="Close menu" aria-label="Close menu" onClick={() => (drawer ? setDrawer(false) : toggleSide())}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
         <Link to="/admin/billing" className="dpos-brand" aria-label={nm}>{site.branding?.logo ? <img className="dpos-logo" src={site.branding.logo} alt="" /> : <span className="wm-text"><b>{nm.split(' ')[0]}</b><i>{nm.split(' ').slice(1).join(' ') }</i></span>}<i className="dpos-role">{manager ? 'ADMIN' : 'STAFF'}</i></Link>
