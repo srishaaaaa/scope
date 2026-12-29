@@ -525,14 +525,14 @@ function MoneyDetail({ kind, rep, from, to, onClose, goExpenses }) {
         <div className="tot"><span>= Net profit</span><b className={rep.net < 0 ? 'neg' : 'pos'}>{inr(rep.net)}</b></div>
       </div>
       <h4 className="money-h">By payment mode</h4>
-      <div className="dpos-tw"><table><thead><tr><th>Mode</th><th className="r">Sales</th>{rep.reduce && <th className="r">Refunds</th>}<th className="r">Expenses</th><th className="r">Left</th></tr></thead>
-        <tbody>{[['cash', 'Cash'], ['upi', 'GPay / UPI'], ['card', 'Card']].map(([k, l]) => { const m = rep.byMethod?.[k] || {}; const left = (m.amount || 0) - (rep.reduce ? (m.refunded || 0) : 0) - (m.expenses || 0); return <tr key={k}><td><b>{l}</b></td><td className="r">{inr(m.amount || 0)}</td>{rep.reduce && <td className="r">− {inr(m.refunded || 0)}</td>}<td className="r">− {inr(m.expenses || 0)}</td><td className="r"><b>{left < 0 ? `− ${inr(-left)}` : inr(left)}</b></td></tr> })}</tbody></table></div>
+      <div className="dpos-tw money-modes"><table><thead><tr><th>Mode</th><th className="r">Sales</th>{rep.reduce && <th className="r">Refunds</th>}<th className="r">Expenses</th><th className="r">Left</th></tr></thead>
+        <tbody>{[['cash', 'Cash'], ['upi', 'GPay / UPI'], ['card', 'Card']].map(([k, l]) => { const m = rep.byMethod?.[k] || {}; const left = (m.amount || 0) - (rep.reduce ? (m.refunded || 0) : 0) - (m.expenses || 0); return <tr key={k}><td><b>{l}</b></td><td className="r" data-l="Sales">{inr(m.amount || 0)}</td>{rep.reduce && <td className="r" data-l="Refunds">− {inr(m.refunded || 0)}</td>}<td className="r" data-l="Expenses">− {inr(m.expenses || 0)}</td><td className="r" data-l="Left"><b>{left < 0 ? `− ${inr(-left)}` : inr(left)}</b></td></tr> })}</tbody></table></div>
       <h4 className="money-h">Spend by category</h4>
       {!cats.length ? <p className="dpos-empty">No expenses in this period.</p> : <ul className="ex-bars">{cats.map(c => <li key={c.category}><span>{c.category}</span><i><u style={{ width: `${c.amount / cats[0].amount * 100}%` }} /></i><b>{inr(c.amount)}</b></li>)}</ul>}
       <h4 className="money-h">Every expense</h4>
       {!rows ? <p className="dpos-empty">Loading…</p> : !rows.length ? <p className="dpos-empty">Nothing recorded.</p> : (
-        <div className="dpos-tw" style={{ maxHeight: 260, overflow: 'auto' }}><table><thead><tr><th>Date</th><th>Expense</th><th>Category</th><th className="r">Amount</th></tr></thead>
-          <tbody>{rows.map(x => <tr key={x.id}><td>{dmy(x.date)}</td><td><b>{x.title}</b></td><td>{x.category}</td><td className="r"><b>{inr(x.amount)}</b></td></tr>)}</tbody></table></div>)}
+        <div className="dpos-tw money-list"><table><thead><tr><th>Date</th><th>Expense</th><th>Category</th><th className="r">Amount</th></tr></thead>
+          <tbody>{rows.map(x => <tr key={x.id}><td className="x-d">{dmy(x.date)}</td><td className="x-t"><b>{x.title}</b></td><td className="x-c">{x.category}</td><td className="r x-a"><b>{inr(x.amount)}</b></td></tr>)}</tbody></table></div>)}
       <div style={{ marginTop: 14 }}><button type="button" className="dpos-btn" onClick={() => { onClose(); goExpenses() }}>Open Expense Tracker</button></div>
     </Modal>
   );
@@ -673,9 +673,9 @@ function CustomerHistory({ id, onClose }) {
           {[['Bills', d.totals.bills], ['Total spent', inr(d.totals.spent)], ['Advance orders', d.totals.advances], ['Stitching bills', d.stitching.length]].map(([l, v]) => <div key={l} className="dpos-box"><span className="muted small">{l}</span><div style={{ fontWeight: 800, fontSize: 20 }}>{v}</div></div>)}
         </div>
         <h3 className="adm-h3">Invoices</h3>
-        {!d.invoices.length ? <Empty>No bills yet.</Empty> : <div className="dpos-tw"><table><thead><tr><th>Invoice</th><th>Date</th><th>Payment</th><th className="r">Total</th><th>Status</th></tr></thead>
+        {!d.invoices.length ? <Empty>No bills yet.</Empty> : <div className="dpos-tw cust-tbl cust-inv"><table><thead><tr><th>Invoice</th><th>Date</th><th>Payment</th><th className="r">Total</th><th>Status</th></tr></thead>
           <tbody>{d.invoices.map(i => <tr key={i.invoiceNo} className="click" onClick={() => setPrev({ invoiceNo: i.invoiceNo, shareToken: i.shareToken })}><td className="oid">{i.invoiceNo}{i.stitching ? ' ✂' : ''}</td><td>{dmy(i.billDate)}</td><td>{MODE_LABEL[i.paymentMode]}</td><td className="r">{inr(i.total)}</td><td><span className={`dpos-pill ${i.status === 'voided' ? 'bad' : 'ok'}`}>{i.status === 'voided' ? 'Void' : 'Completed'}</span></td></tr>)}</tbody></table></div>}
-        {d.advances.length > 0 && <><h3 className="adm-h3" style={{ marginTop: 16 }}>Advance orders</h3><div className="dpos-tw"><table><thead><tr><th>Code</th><th>Status</th><th>Delivery</th><th className="r">Deposit</th><th className="r">Total</th></tr></thead>
+        {d.advances.length > 0 && <><h3 className="adm-h3" style={{ marginTop: 16 }}>Advance orders</h3><div className="dpos-tw cust-tbl cust-adv"><table><thead><tr><th>Code</th><th>Status</th><th>Delivery</th><th className="r">Deposit</th><th className="r">Total</th></tr></thead>
           <tbody>{d.advances.map(a => <tr key={a.code}><td className="oid">{a.code}</td><td>{a.status}</td><td>{a.deliveryDate ? dmy(a.deliveryDate) : '—'}</td><td className="r">{inr(a.deposit)}</td><td className="r">{inr(a.total)}</td></tr>)}</tbody></table></div></>}
       </>}
       {prev && <InvoicePreview row={prev} onClose={() => setPrev(null)} />}
